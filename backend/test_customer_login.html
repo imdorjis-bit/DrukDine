@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Customer Login Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-box {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        button:hover { background: #5568d3; }
+        pre {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .success { color: green; font-weight: bold; }
+        .error { color: red; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Customer Login Test</h1>
+    
+    <div class="test-box">
+        <h3>Test Customer Account</h3>
+        <p><strong>Email:</strong> karma@customer.bt</p>
+        <p><strong>Password:</strong> password123</p>
+        <button onclick="testCustomerLogin()">Test Login</button>
+        <button onclick="testAPIHealth()">Test API Health</button>
+        <button onclick="checkDatabase()">Check Database</button>
+    </div>
+
+    <div class="test-box">
+        <h3>Test Results:</h3>
+        <div id="results">Click a button above to run tests...</div>
+    </div>
+
+    <script>
+        const apiUrl = '/Restaurant_reservation_system/backend/api/auth.php';
+        
+        function log(message, isError = false) {
+            const resultsDiv = document.getElementById('results');
+            const timestamp = new Date().toLocaleTimeString();
+            const className = isError ? 'error' : 'success';
+            resultsDiv.innerHTML += `<div class="${className}">[${timestamp}] ${message}</div>`;
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        async function testAPIHealth() {
+            clearResults();
+            log('Testing API accessibility...', false);
+            
+            try {
+                // First check if API file exists
+                const response = await fetch(apiUrl, {
+                    method: 'OPTIONS'
+                });
+                
+                log('✓ API endpoint is accessible', false);
+                log('Response status: ' + response.status, false);
+                log('Response headers:', false);
+                
+                const headers = [];
+                response.headers.forEach((value, key) => {
+                    headers.push(`  ${key}: ${value}`);
+                });
+                document.getElementById('results').innerHTML += '<pre>' + headers.join('\n') + '</pre>';
+                
+            } catch (error) {
+                log('✗ API request failed: ' + error.message, true);
+            }
+        }
+
+        async function checkDatabase() {
+            clearResults();
+            log('Checking database connection...', false);
+            
+            try {
+                const response = await fetch('/Restaurant_reservation_system/backend/test_connection.php');
+                const text = await response.text();
+                
+                log('✓ Got response from test_connection.php', false);
+                document.getElementById('results').innerHTML += '<pre>' + text.substring(0, 500) + '</pre>';
+                
+            } catch (error) {
+                log('✗ Database check failed: ' + error.message, true);
+            }
+        }
+
+        async function testCustomerLogin() {
+            clearResults();
+            log('Starting customer login test...', false);
+            
+            const loginData = {
+                action: 'login',
+                email: 'karma@customer.bt',
+                password: 'password123'
+            };
+            
+            log('Sending request to: ' + apiUrl, false);
+            log('Request body: ' + JSON.stringify(loginData, null, 2), false);
+            
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(loginData),
+                    credentials: 'include'
+                });
+                
+                log('✓ Request sent successfully', false);
+                log('Response status: ' + response.status + ' ' + response.statusText, false);
+                log('Response headers:', false);
+                
+                const headers = [];
+                response.headers.forEach((value, key) => {
+                    headers.push(`  ${key}: ${value}`);
+                });
+                document.getElementById('results').innerHTML += '<pre>' + headers.join('\n') + '</pre>';
+                
+                // Get the raw response text first
+                const rawText = await response.text();
+                log('Raw response length: ' + rawText.length + ' characters', false);
+                log('Raw response:', false);
+                document.getElementById('results').innerHTML += '<pre>' + rawText.substring(0, 1000) + '</pre>';
+                
+                // Try to parse as JSON
+                try {
+                    const data = JSON.parse(rawText);
+                    log('✓ Response is valid JSON', false);
+                    log('Parsed response:', false);
+                    document.getElementById('results').innerHTML += '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                    
+                    if (data.success) {
+                        log('✓✓✓ LOGIN SUCCESSFUL! ✓✓✓', false);
+                        log('User: ' + data.data.user.full_name, false);
+                        log('Role: ' + data.data.user.role, false);
+                    } else {
+                        log('✗ Login failed: ' + data.error, true);
+                    }
+                } catch (jsonError) {
+                    log('✗ Response is NOT valid JSON', true);
+                    log('JSON Parse Error: ' + jsonError.message, true);
+                    log('This is why you see "Unexpected end of JSON input"', true);
+                }
+                
+            } catch (error) {
+                log('✗ Request completely failed: ' + error.message, true);
+                log('Error details: ' + error.stack, true);
+            }
+        }
+    </script>
+</body>
+</html>

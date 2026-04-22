@@ -1,0 +1,587 @@
+/* Admin Global Styles */
+.admin-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 400px;
+  font-size: 1.2rem;
+  color: #666;
+}
+
+.admin-page-title {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #2c3e50;
+  margin-bottom: 2rem;
+}
+
+/* Dashboard Styles */
+.admin-dashboard {
+  padding: 2rem;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 3rem;
+}
+
+.stat-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s;
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.stat-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  flex-shrink: 0;
+}
+
+.stat-content h3 {
+  font-size: 0.9rem;
+  color: #666;
+  margin: 0 0 0.5rem 0;
+  font-weight: 500;
+}
+
+.stat-number {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #2c3e50;
+  margin: 0 0 0.25rem 0;
+}
+
+.stat-label {
+  font-size: 0.85rem;
+  color: #999;
+}
+
+.admin-section {
+  background: #fff;
+  border-radius: 12px;
+  padding: 2rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.admin-section h2 {
+  font-size: 1.5rem;
+  color: #2c3e50;
+  margin-bottom: 1.5rem;
+}
+
+.alert-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: #fff3cd;
+  border: 1px solid #ffecb5;
+  border-radius: 8px;
+  padding: 1.5rem;
+  color: #856404;
+}
+
+.alert-card svg {
+  font-size: 2rem;
+  flex-shrink: 0;
+}
+
+.alert-card h4 {
+  margin: 0 0 0.25rem 0;
+  color: #856404;
+}
+
+.alert-card p {
+  margin: 0;
+  opacity: 0.9;
+}
+
+.info-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: #d1ecf1;
+  border: 1px solid #bee5eb;
+  border-radius: 8px;
+  padding: 1.5rem;
+  color: #0c5460;
+}
+
+.info-card svg {
+  font-size: 2rem;
+}
+
+/* Pending Restaurants Styles */
+.admin-pending-restaurants {
+  padding: 2rem;
+}
+
+.restaurants-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.restaurant-item {
+  background: #fff;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.restaurant-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+  gap: 1rem;
+}
+
+.restaurant-header h3 {
+  font-size: 1.5rem;
+  color: #2c3e50;
+  margin: 0 0 0.25rem 0;
+}
+
+.cuisine-type {
+  color: #e67e22;
+  font-weight: 500;
+  margin: 0;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.btn-approve,
+.btn-reject,
+.btn-delete,
+.status-select {
+  padding: 0.6rem 1.2rem;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all 0.2s;
+}
+
+.btn-approve {
+  background: #27ae60;
+  color: white;
+}
+
+.btn-approve:hover {
+  background: #229954;
+}
+
+.btn-reject {
+  background: #e74c3c;
+  color: white;
+}
+
+.btn-reject:hover {
+  background: #c0392b;
+}
+
+.btn-delete {
+  background: #e74c3c;
+  color: white;
+  font-size: 0.85rem;
+  padding: 0.5rem 1rem;
+}
+
+.btn-delete:hover {
+  background: #c0392b;
+}
+
+.status-select {
+  background: #3498db;
+  color: white;
+  font-size: 0.85rem;
+  padding: 0.5rem 1rem;
+}
+
+.restaurant-info {
+  display: flex;
+  gap: 2rem;
+  margin-bottom: 1rem;
+}
+
+.info-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #555;
+}
+
+.info-item svg {
+  color: #e67e22;
+  font-size: 1.2rem;
+}
+
+.restaurant-details {
+  background: #f8f9fa;
+  padding: 1rem;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  line-height: 1.8;
+}
+
+.restaurant-details p {
+  margin: 0.5rem 0;
+}
+
+.restaurant-details strong {
+  color: #2c3e50;
+}
+
+/* Manage Users Styles */
+.admin-manage-users {
+  padding: 2rem;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+  gap: 1rem;
+}
+
+.role-filter,
+.status-filter {
+  padding: 0.75rem 1rem;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 1rem;
+  cursor: pointer;
+  background: white;
+}
+
+.users-table-container {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.users-table thead {
+  background: #f8f9fa;
+}
+
+.users-table th {
+  text-align: left;
+  padding: 1rem 1.5rem;
+  font-weight: 600;
+  color: #2c3e50;
+  border-bottom: 2px solid #dee2e6;
+}
+
+.users-table td {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #eee;
+  vertical-align: middle;
+}
+
+.users-table tbody tr:hover {
+  background: #f8f9fa;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.user-icon {
+  font-size: 2rem;
+  color: #3498db;
+}
+
+.user-name {
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.user-id {
+  font-size: 0.85rem;
+  color: #999;
+}
+
+.contact-info {
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+
+.contact-info svg {
+  color: #e67e22;
+  margin-right: 0.5rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.badge-admin {
+  background: #8b5cf6;
+  color: white;
+}
+
+.badge-owner {
+  background: #f59e0b;
+  color: white;
+}
+
+.badge-staff {
+  background: #06b6d4;
+  color: white;
+}
+
+.badge-customer {
+  background: #10b981;
+  color: white;
+}
+
+.badge-active {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.badge-suspended {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.badge-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-confirmed {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.badge-completed {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.badge-cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.badge-noshow {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.text-muted {
+  color: #999;
+  font-size: 0.9rem;
+}
+
+.users-summary {
+  padding: 1rem 1.5rem;
+  background: #f8f9fa;
+  text-align: center;
+  color: #666;
+  font-size: 0.95rem;
+}
+
+/* All Reservations Styles */
+.admin-all-reservations {
+  padding: 2rem;
+}
+
+.reservations-table-container {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  overflow-x: auto;
+}
+
+.reservations-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 1000px;
+}
+
+.reservations-table thead {
+  background: #f8f9fa;
+}
+
+.reservations-table th {
+  text-align: left;
+  padding: 1rem 1.5rem;
+  font-weight: 600;
+  color: #2c3e50;
+  border-bottom: 2px solid #dee2e6;
+  white-space: nowrap;
+}
+
+.reservations-table td {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #eee;
+  vertical-align: middle;
+}
+
+.reservations-table tbody tr:hover {
+  background: #f8f9fa;
+}
+
+.customer-info,
+.restaurant-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.icon-inline {
+  color: #e67e22;
+  flex-shrink: 0;
+}
+
+.text-small {
+  font-size: 0.85rem;
+  color: #999;
+}
+
+.datetime-info {
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+
+.table-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.special-request {
+  max-width: 200px;
+  font-size: 0.9rem;
+  color: #666;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reservations-summary {
+  padding: 1rem 1.5rem;
+  background: #f8f9fa;
+  text-align: center;
+  color: #666;
+  font-size: 0.95rem;
+}
+
+/* Empty State */
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.empty-state svg {
+  font-size: 4rem;
+  color: #ddd;
+  margin-bottom: 1rem;
+}
+
+.empty-state h3 {
+  font-size: 1.5rem;
+  color: #2c3e50;
+  margin-bottom: 0.5rem;
+}
+
+.empty-state p {
+  color: #666;
+  font-size: 1rem;
+}
+
+/* Responsive */
+@media (max-width: 968px) {
+  .stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+
+  .restaurant-header {
+    flex-direction: column;
+  }
+
+  .action-buttons {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .users-table-container,
+  .reservations-table-container {
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-dashboard,
+  .admin-pending-restaurants,
+  .admin-manage-users,
+  .admin-all-reservations {
+    padding: 1rem;
+  }
+
+  .admin-page-title {
+    font-size: 1.5rem;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stat-card {
+    padding: 1rem;
+  }
+
+  .restaurant-info {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+}
