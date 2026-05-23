@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { MdCheckCircle, MdCancel, MdRestaurant, MdLocationOn, MdPhone } from 'react-icons/md';
 import { restaurantAPI } from '../../services/api';
+import { showSuccess, showError, showConfirm, showPrompt } from '../../utils/alert';
 
 const PendingRestaurants = () => {
   const [restaurants, setRestaurants] = useState([]);
@@ -21,27 +22,36 @@ const PendingRestaurants = () => {
   }, []);
 
   const handleApprove = async (restaurantId) => {
-    if (!confirm('Are you sure you want to approve this restaurant?')) return;
+    const confirmed = await showConfirm({
+      title: 'Approve Restaurant',
+      text: 'Are you sure you want to approve this restaurant?',
+      confirmButtonText: 'Approve'
+    });
+    if (!confirmed) return;
 
     const response = await restaurantAPI.approve(restaurantId);
     if (response.success) {
-      alert('Restaurant approved successfully!');
+      showSuccess('Restaurant approved successfully!');
       loadPendingRestaurants();
     } else {
-      alert(response.error || 'Failed to approve restaurant');
+      showError(response.error || 'Failed to approve restaurant');
     }
   };
 
   const handleReject = async (restaurantId) => {
-    const reason = prompt('Enter rejection reason (optional):');
-    if (reason === null) return; // User cancelled
+    const reason = await showPrompt({
+      title: 'Reject Restaurant',
+      text: 'Enter rejection reason (optional):',
+      inputPlaceholder: 'Reason for rejection'
+    });
+    if (reason === null) return;
 
     const response = await restaurantAPI.reject(restaurantId, reason);
     if (response.success) {
-      alert('Restaurant rejected');
+      showSuccess('Restaurant rejected');
       loadPendingRestaurants();
     } else {
-      alert(response.error || 'Failed to reject restaurant');
+      showError(response.error || 'Failed to reject restaurant');
     }
   };
 

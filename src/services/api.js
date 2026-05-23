@@ -32,6 +32,7 @@ export const authAPI = {
   registerRestaurant: (data) => apiCall('/auth.php?action=register-restaurant', 'POST', data),
   logout: () => apiCall('/auth.php?action=logout', 'POST'),
   checkSession: () => apiCall('/auth.php?action=check-session', 'GET'),
+  verifyOTP: (email, otp) => apiCall('/auth.php?action=verify-otp', 'POST', { email, otp }),
 };
 
 // Restaurant APIs
@@ -43,10 +44,19 @@ export const restaurantAPI = {
   getPending: () => apiCall('/restaurants.php?action=pending', 'GET'),
   getDetails: (id) => apiCall(`/restaurants.php?action=details&id=${id}`, 'GET'),
   getMyRestaurant: () => apiCall('/restaurants.php?action=my-restaurant', 'GET'),
+  getPopular: () => apiCall('/restaurants.php?action=popular', 'GET'),
   approve: (restaurantId) => apiCall('/restaurants.php?action=approve', 'PUT', { restaurant_id: restaurantId }),
   reject: (restaurantId) => apiCall('/restaurants.php?action=reject', 'PUT', { restaurant_id: restaurantId }),
   update: (data) => apiCall('/restaurants.php?action=update', 'PUT', data),
-  deleteImage: (imageId) => apiCall(`/delete_image.php?image_id=${imageId}`, 'DELETE'),
+  deleteImage: (imageId, restaurantId = null) => {
+    let url = `/delete_image.php?image_id=${encodeURIComponent(imageId)}`;
+    if (restaurantId) {
+      url += `&restaurant_id=${encodeURIComponent(restaurantId)}`;
+    }
+    return apiCall(url, 'DELETE');
+  },
+  setFeaturedImage: (imageId, restaurantId) => apiCall('/set_featured_image.php', 'PUT', { image_id: imageId, restaurant_id: restaurantId }),
+  setImageType: (imageId, restaurantId, imageType) => apiCall('/set_image_type.php', 'POST', { image_id: imageId, restaurant_id: restaurantId, image_type: imageType }),
   uploadImage: (formData) => fetch(`${API_BASE_URL}/upload_image.php`, {
     method: 'POST',
     body: formData,

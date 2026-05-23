@@ -4,7 +4,7 @@
  */
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if (preg_match('/^http:\/\/localhost:\d+$/', $origin)) {
+if (preg_match('/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/', $origin)) {
     header('Access-Control-Allow-Origin: ' . $origin);
 }
 header('Access-Control-Allow-Methods: POST, OPTIONS');
@@ -45,11 +45,16 @@ if (!isset($_FILES['image']) || $_FILES['image']['error'] !== UPLOAD_ERR_OK) {
 
 $file = $_FILES['image'];
 $restaurantId = $_POST['restaurant_id'] ?? null;
-$imageType = $_POST['image_type'] ?? 'side';
+$imageType = $_POST['image_type'] ?? 'side'; // 'main' or 'side'
 
 if (!$restaurantId) {
     sendResponse(false, 'Restaurant ID is required');
     exit();
+}
+
+// Validate image_type
+if (!in_array($imageType, ['main', 'side'])) {
+    $imageType = 'side';
 }
 
 // Verify the restaurant belongs to the logged-in owner
@@ -86,7 +91,7 @@ if (!is_dir($uploadDir)) {
 
 // Generate unique filename
 $extension = pathinfo($file['name'], PATHINFO_EXTENSION);
-$filename = 'restaurant_' . $restaurantId . '_' . time() . '.' . $extension;
+$filename = 'restaurant_' . $restaurantId . '_' . time() . '_' . uniqid() . '.' . $extension;
 $filepath = $uploadDir . $filename;
 
 // Move uploaded file
@@ -96,50 +101,41 @@ if (!move_uploaded_file($file['tmp_name'], $filepath)) {
 }
 
 $imageUrl = 'uploads/restaurant_images/' . $filename;
-$isMain = $imageType === 'main' ? 1 : 0;
 
 try {
-    if ($isMain) {
-        $existingMain = fetchRow(
-            "SELECT * FROM restaurant_images WHERE restaurant_id = ? AND is_main = 1",
+    // If uploading as main image, set any existing main image to side
+    if ($imageType === 'main') {
+        executeQuery(
+            "UPDATE restaurant_images SET image_type = 'side', is_main = 0 WHERE restaurant_id = ? AND image_type = 'main'",
             [$restaurantId]
         );
+    }
 
-        if ($existingMain) {
-            $oldImagePath = '../' . $existingMain['image_url'];
-            if (file_exists($oldImagePath)) {
-                @unlink($oldImagePath);
-            }
+    // Get the next display_order
+    $lastOrder = fetchRow(
+        "SELECT MAX(display_order) as max_order FROM restaurant_images WHERE restaurant_id = ?",
+        [$restaurantId]
+    );
+    $nextOrder = ($lastOrder['max_order'] ?? -1) + 1;
 
-            executeQuery(
-                "UPDATE restaurant_images SET image_url = ?, created_at = CURRENT_TIMESTAMP WHERE image_id = ?",
-                [$imageUrl, $existingMain['image_id']]
-            );
-            $imageId = $existingMain['image_id'];
-        } else {
-            executeQuery(
-                "INSERT INTO restaurant_images (restaurant_id, image_url, is_main) VALUES (?, ?, 1)",
-                [$restaurantId, $imageUrl]
-            );
-            $imageId = getLastInsertId();
-        }
+    // Insert the new image
+    executeQuery(
+        "INSERT INTO restaurant_images (restaurant_id, image_url, image_type, display_order, is_main) VALUES (?, ?, ?, ?, ?)",
+        [$restaurantId, $imageUrl, $imageType, $nextOrder, ($imageType === 'main' ? 1 : 0)]
+    );
+    $imageId = getLastInsertId();
 
+    if ($imageType === 'main') {
         executeQuery(
             "UPDATE restaurants SET image_url = ? WHERE restaurant_id = ?",
             [$imageUrl, $restaurantId]
         );
-    } else {
-        executeQuery(
-            "INSERT INTO restaurant_images (restaurant_id, image_url, is_main) VALUES (?, ?, 0)",
-            [$restaurantId, $imageUrl]
-        );
-        $imageId = getLastInsertId();
     }
 
     sendResponse(true, 'Image uploaded successfully', [
         'image_id' => $imageId,
         'image_url' => $imageUrl,
-        'is_main' => !!$isMain
+        'image_type' => $imageType
     ]);
 } catch (Exception $e) {
     if (file_exists($filepath)) {

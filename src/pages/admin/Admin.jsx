@@ -5,6 +5,7 @@ import PendingRestaurants from './PendingRestaurants';
 import ManageUsers from './ManageUsers';
 import AllReservations from './AllReservations';
 import { authAPI } from '../../services/api';
+import { showError, showConfirm } from '../../utils/alert';
 import './Admin.css';
 
 const Admin = () => {
@@ -15,13 +16,13 @@ const Admin = () => {
     const response = await authAPI.checkSession();
     if (response.success) {
       if (response.data.user.role !== 'admin') {
-        alert('Access denied. Admin only.');
+        await showError('Access denied. Admin only.');
         window.location.href = '/';
       } else {
         setUser(response.data.user);
       }
     } else {
-      alert('Please login as admin');
+      await showError('Please login as admin');
       window.location.href = '/login';
     }
   };
@@ -32,10 +33,15 @@ const Admin = () => {
   }, []);
 
   const handleLogout = async () => {
-    if (confirm('Are you sure you want to logout?')) {
-      await authAPI.logout();
-      window.location.href = '/';
-    }
+    const confirmed = await showConfirm({
+      title: 'Logout',
+      text: 'Are you sure you want to logout?',
+      confirmButtonText: 'Logout'
+    });
+    if (!confirmed) return;
+
+    await authAPI.logout();
+    window.location.href = '/';
   };
 
   if (!user) {

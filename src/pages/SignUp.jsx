@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { IoRestaurant } from 'react-icons/io5';
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
 import { FaUser, FaStore } from 'react-icons/fa';
+import { HashLoader } from 'react-spinners';
 import { authAPI } from '../services/api';
+import { showSuccess, showError } from '../utils/alert';
 
 const SignUp = ({ navigateTo }) => {
   const [showPassword, setShowPassword] = useState(false);
@@ -31,12 +33,19 @@ const SignUp = ({ navigateTo }) => {
     setLoading(true);
 
     const response = await authAPI.register(formData);
+    console.log('Registration response:', response);
     
     if (response.success) {
-      alert('Registration successful! You are now logged in.');
-      navigateTo('customer');
+      showSuccess('Registration successful! Please check your email for the OTP to verify your account.');
+
+      navigateTo(
+      'otp-verification',
+      {
+        email: formData.email
+      }
+    );
     } else {
-      alert(response.error || 'Registration failed. Please try again.');
+      showError(response.error || 'Registration failed. Please try again.');
     }
     
     setLoading(false);
@@ -44,7 +53,19 @@ const SignUp = ({ navigateTo }) => {
 
   return (
     <div className="login-page">
-      <div className="login-container signup-container">
+      {loading && (
+        <div className="screen-loader-overlay">
+          <div className="screen-loader-card">
+            <HashLoader color="#ea580c" size={80} />
+            <div className="loader-brand">
+              <IoRestaurant />
+              <h3>DrukDine</h3>
+            </div>
+            <p>Creating your account, please wait...</p>
+          </div>
+        </div>
+      )}
+      <div className={`login-container signup-container ${loading ? 'page-disabled' : ''}`}>
         <div className="login-logo">
           <IoRestaurant />
         </div>
@@ -57,6 +78,7 @@ const SignUp = ({ navigateTo }) => {
           <button 
             type="button" 
             className="role-btn active"
+            disabled={loading}
           >
             <FaUser />
             <span>Customer</span>
@@ -64,7 +86,8 @@ const SignUp = ({ navigateTo }) => {
           <button 
             type="button" 
             className="role-btn"
-            onClick={() => navigateTo('restaurant-signup')}
+            onClick={() => !loading && navigateTo('restaurant-signup')}
+            disabled={loading}
           >
             <FaStore />
             <span>Restaurant Owner</span>
@@ -81,6 +104,7 @@ const SignUp = ({ navigateTo }) => {
               value={formData.full_name}
               onChange={handleChange}
               required
+              disabled={loading}
             />
           </div>
           
@@ -93,6 +117,7 @@ const SignUp = ({ navigateTo }) => {
               value={formData.email}
               onChange={handleChange}
               required
+              disabled={loading}
             />
           </div>
           
@@ -105,6 +130,7 @@ const SignUp = ({ navigateTo }) => {
               value={formData.phone}
               onChange={handleChange}
               required
+              disabled={loading}
             />
           </div>
           
@@ -117,6 +143,7 @@ const SignUp = ({ navigateTo }) => {
               value={formData.address}
               onChange={handleChange}
               required
+              disabled={loading}
             />
           </div>
           
@@ -129,11 +156,13 @@ const SignUp = ({ navigateTo }) => {
               value={formData.password}
               onChange={handleChange}
               required
+              disabled={loading}
             />
             <button 
               type="button" 
               className="password-toggle"
               onClick={togglePasswordVisibility}
+              disabled={loading}
             >
               {showPassword ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
             </button>
@@ -145,10 +174,10 @@ const SignUp = ({ navigateTo }) => {
         </form>
         
         <p className="signup-text">
-          Already have an account? <a href="#" className="signup-link" onClick={(e) => { e.preventDefault(); navigateTo('login'); }}>Login</a>
+          Already have an account? <a href="#" className="signup-link" onClick={(e) => { e.preventDefault(); if (!loading) navigateTo('login'); }}>Login</a>
         </p>
         
-        <button className="back-home-btn" onClick={() => navigateTo('home')}>
+        <button className="back-home-btn" onClick={() => !loading && navigateTo('home')} disabled={loading}>
           Back to Home
         </button>
       </div>

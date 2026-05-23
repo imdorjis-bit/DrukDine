@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { MdEventNote, MdRestaurant, MdCalendarToday, MdAccessTime, MdTableBar, MdPeople, MdCancel, MdArrowBack } from 'react-icons/md';
 import { reservationAPI } from '../../services/api';
+import { showSuccess, showError, showConfirm } from '../../utils/alert';
 
 const MyReservations = () => {
   const [reservations, setReservations] = useState([]);
@@ -22,14 +23,19 @@ const MyReservations = () => {
   }, []);
 
   const handleCancel = async (reservationId) => {
-    if (!confirm('Are you sure you want to cancel this reservation?')) return;
+    const confirmed = await showConfirm({
+      title: 'Cancel Reservation',
+      text: 'Are you sure you want to cancel this reservation?',
+      confirmButtonText: 'Cancel Reservation'
+    });
+    if (!confirmed) return;
 
     const response = await reservationAPI.cancel(reservationId);
     if (response.success) {
-      alert('Reservation cancelled successfully');
+      showSuccess('Reservation cancelled successfully');
       loadReservations();
     } else {
-      alert(response.error || 'Failed to cancel reservation');
+      showError(response.error || 'Failed to cancel reservation');
     }
   };
 

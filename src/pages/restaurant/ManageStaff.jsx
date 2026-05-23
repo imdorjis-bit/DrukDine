@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { MdPerson, MdEmail, MdPhone, MdAdd, MdDelete, MdEdit, MdVisibility, MdVisibilityOff } from 'react-icons/md';
 import { staffAPI } from '../../services/api';
+import { showSuccess, showError, showWarning, showConfirm } from '../../utils/alert';
 import './RestaurantOwner.css';
 import './ManageStaff.css';
 
@@ -42,7 +43,7 @@ const ManageStaff = ({ restaurantId }) => {
     e.preventDefault();
     
     if (!formData.full_name || !formData.email || !formData.phone || !formData.password) {
-      alert('All fields are required');
+      showWarning('All fields are required');
       return;
     }
 
@@ -53,7 +54,7 @@ const ManageStaff = ({ restaurantId }) => {
     });
 
     if (response.success) {
-      alert('Staff member added successfully!');
+      showSuccess('Staff member added successfully!');
       setFormData({
         full_name: '',
         email: '',
@@ -63,22 +64,25 @@ const ManageStaff = ({ restaurantId }) => {
       setShowAddForm(false);
       loadStaff();
     } else {
-      alert(response.error || 'Failed to add staff member');
+      showError(response.error || 'Failed to add staff member');
     }
     setSubmitting(false);
   };
 
   const handleDelete = async (staffId, staffName) => {
-    if (!confirm(`Are you sure you want to remove ${staffName} from your staff?`)) {
-      return;
-    }
+    const confirmed = await showConfirm({
+      title: 'Remove Staff Member',
+      text: `Are you sure you want to remove ${staffName} from your staff?`,
+      confirmButtonText: 'Remove'
+    });
+    if (!confirmed) return;
 
     const response = await staffAPI.deleteStaff(staffId);
     if (response.success) {
-      alert('Staff member removed successfully');
+      showSuccess('Staff member removed successfully');
       loadStaff();
     } else {
-      alert(response.error || 'Failed to remove staff member');
+      showError(response.error || 'Failed to remove staff member');
     }
   };
 

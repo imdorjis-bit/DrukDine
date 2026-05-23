@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { IoRestaurant } from 'react-icons/io5';
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
+import { HashLoader } from 'react-spinners';
 import { authAPI } from '../services/api';
+import { showSuccess, showError } from '../utils/alert';
 
 const RestaurantSignUp = ({ navigateTo }) => {
   const [showPassword, setShowPassword] = useState(false);
@@ -59,10 +61,10 @@ const RestaurantSignUp = ({ navigateTo }) => {
     const response = await authAPI.registerRestaurant(registrationData);
     
     if (response.success) {
-      alert('Restaurant registration submitted successfully! Your restaurant will be reviewed by our admin team. You will receive a notification once approved.');
+      showSuccess('Restaurant registration submitted successfully! Your restaurant will be reviewed by our admin team. You will receive a notification once approved.');
       navigateTo('login');
     } else {
-      alert(response.error || 'Registration failed. Please try again.');
+      showError(response.error || 'Registration failed. Please try again.');
     }
     
     setLoading(false);
@@ -70,7 +72,19 @@ const RestaurantSignUp = ({ navigateTo }) => {
 
   return (
     <div className="login-page">
-      <div className="login-container restaurant-signup-container">
+      {loading && (
+        <div className="screen-loader-overlay">
+          <div className="screen-loader-card">
+            <HashLoader color="#ea580c" size={80} />
+            <div className="loader-brand">
+              <IoRestaurant />
+              <h3>DrukDine</h3>
+            </div>
+            <p>Submitting your registration, please wait...</p>
+          </div>
+        </div>
+      )}
+      <div className={`login-container restaurant-signup-container ${loading ? 'page-disabled' : ''}`}>
         <div className="login-logo">
           <IoRestaurant />
         </div>
@@ -92,6 +106,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 value={formData.ownerName}
                 onChange={handleChange}
                 required
+                disabled={loading}
               />
             </div>
             
@@ -104,6 +119,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 value={formData.ownerEmail}
                 onChange={handleChange}
                 required
+                disabled={loading}
               />
             </div>
             
@@ -116,6 +132,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 value={formData.ownerPhone}
                 onChange={handleChange}
                 required
+                disabled={loading}
               />
             </div>
             
@@ -128,6 +145,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 value={formData.ownerAddress}
                 onChange={handleChange}
                 required
+                disabled={loading}
               />
             </div>
             
@@ -140,11 +158,13 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 value={formData.password}
                 onChange={handleChange}
                 required
+                disabled={loading}
               />
               <button 
                 type="button" 
                 className="password-toggle"
                 onClick={togglePasswordVisibility}
+                disabled={loading}
               >
                 {showPassword ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
               </button>
@@ -164,6 +184,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 value={formData.restaurantName}
                 onChange={handleChange}
                 required
+                disabled={loading}
               />
             </div>
             
@@ -174,6 +195,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 value={formData.restaurantLocation}
                 onChange={handleChange}
                 required
+                disabled={loading}
               >
                 <option value="" disabled>Select Location</option>
                 <option value="Thimphu">Thimphu</option>
@@ -196,6 +218,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 value={formData.cuisineType}
                 onChange={handleChange}
                 required
+                disabled={loading}
               />
             </div>
             
@@ -208,6 +231,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 value={formData.contactNumber}
                 onChange={handleChange}
                 required
+                disabled={loading}
               />
             </div>
             
@@ -220,6 +244,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 value={formData.openingHours}
                 onChange={handleChange}
                 required
+                disabled={loading}
               />
             </div>
             
@@ -232,6 +257,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
                 onChange={handleChange}
                 rows="4"
                 required
+                disabled={loading}
               />
             </div>
           </div>
@@ -246,10 +272,10 @@ const RestaurantSignUp = ({ navigateTo }) => {
         </form>
         
         <p className="signup-text">
-          Already have an account? <a href="#" className="signup-link" onClick={(e) => { e.preventDefault(); navigateTo('login'); }}>Login</a>
+          Already have an account? <a href="#" className="signup-link" onClick={(e) => { e.preventDefault(); if (!loading) navigateTo('login'); }}>Login</a>
         </p>
         
-        <button className="back-home-btn" onClick={() => navigateTo('home')}>
+        <button className="back-home-btn" onClick={() => !loading && navigateTo('home')} disabled={loading}>
           Back to Home
         </button>
       </div>

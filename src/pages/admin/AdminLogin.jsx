@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MdAdminPanelSettings, MdEmail, MdLock, MdVisibility, MdVisibilityOff } from 'react-icons/md';
+import { HashLoader } from 'react-spinners';
 import { authAPI } from '../../services/api';
 import './AdminLogin.css';
 
@@ -60,7 +61,19 @@ const AdminLogin = ({ onLoginSuccess, onBack }) => {
 
   return (
     <div className="admin-login-page">
-      <div className="admin-login-container">
+      {loading && (
+        <div className="screen-loader-overlay">
+          <div className="screen-loader-card">
+            <HashLoader color="#ea580c" size={80} />
+            <div className="loader-brand">
+              <MdAdminPanelSettings />
+              <h3>DrukDine</h3>
+            </div>
+            <p>Authenticating admin access, please wait...</p>
+          </div>
+        </div>
+      )}
+      <div className={`admin-login-container ${loading ? 'page-disabled' : ''}`}>
         <div className="admin-login-header">
           <div className="admin-login-icon">
             <MdAdminPanelSettings />
@@ -91,6 +104,7 @@ const AdminLogin = ({ onLoginSuccess, onBack }) => {
               onChange={handleChange}
               required
               autoComplete="email"
+              disabled={loading}
             />
           </div>
           
@@ -110,12 +124,14 @@ const AdminLogin = ({ onLoginSuccess, onBack }) => {
                 onChange={handleChange}
                 required
                 autoComplete="current-password"
+                disabled={loading}
               />
               <button 
                 type="button" 
                 className="admin-password-toggle"
                 onClick={togglePasswordVisibility}
                 aria-label={showPassword ? "Hide password" : "Show password"}
+                disabled={loading}
               >
                 {showPassword ? <MdVisibilityOff /> : <MdVisibility />}
               </button>
@@ -142,7 +158,8 @@ const AdminLogin = ({ onLoginSuccess, onBack }) => {
           <button 
             type="button" 
             className="back-to-home-btn"
-            onClick={onBack}
+            onClick={() => !loading && onBack()}
+            disabled={loading}
           >
             ← Back to Home
           </button>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { MdPeople, MdEmail, MdPhone, MdPerson } from 'react-icons/md';
 import { userAPI } from '../../services/api';
+import { showSuccess, showError, showConfirm } from '../../utils/alert';
 
 const ManageUsers = () => {
   const [users, setUsers] = useState([]);
@@ -24,22 +25,27 @@ const ManageUsers = () => {
   const handleStatusChange = async (userId, newStatus) => {
     const response = await userAPI.updateStatus(userId, newStatus);
     if (response.success) {
-      alert('User status updated successfully!');
+      showSuccess('User status updated successfully!');
       loadUsers();
     } else {
-      alert(response.error || 'Failed to update user status');
+      showError(response.error || 'Failed to update user status');
     }
   };
 
   const handleDelete = async (userId) => {
-    if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) return;
+    const confirmed = await showConfirm({
+      title: 'Delete User',
+      text: 'Are you sure you want to delete this user? This action cannot be undone.',
+      confirmButtonText: 'Delete'
+    });
+    if (!confirmed) return;
 
     const response = await userAPI.delete(userId);
     if (response.success) {
-      alert('User deleted successfully!');
+      showSuccess('User deleted successfully!');
       loadUsers();
     } else {
-      alert(response.error || 'Failed to delete user');
+      showError(response.error || 'Failed to delete user');
     }
   };
 

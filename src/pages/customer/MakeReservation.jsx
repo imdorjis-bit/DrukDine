@@ -1,240 +1,477 @@
-import React, { useState, useEffect } from 'react';
-import { MdArrowBack, MdCalendarToday, MdAccessTime, MdPeople, MdRestaurant } from 'react-icons/md';
-import { reservationAPI } from '../../services/api';
+import React, { useState, useEffect } from "react";
+import {
+  MdCalendarToday,
+  MdAccessTime,
+  MdPeople,
+  MdRestaurant,
+  MdCheckCircle,
+  MdError,
+  MdLocationOn,
+  MdTableRestaurant,
+  MdNotes,
+} from "react-icons/md";
+import { reservationAPI, timeslotAPI } from "../../services/api";
+import "./MakeReservation.css";
 
 const MakeReservation = ({ restaurant, onSuccess }) => {
   const [formData, setFormData] = useState({
-    reservation_date: '',
-    slot_id: '',
-    guest_count: '2',
-    special_request: ''
+    reservation_date: "",
+    slot_id: "",
+    guest_count: "2",
+    special_request: "",
   });
+
   const [availableSlots, setAvailableSlots] = useState([]);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [availability, setAvailability] = useState(null);
+  const [loadingSlots, setLoadingSlots] = useState(true);
+  const [message, setMessage] = useState(null);
 
-  // eslint-disable-next-line react-compiler/react-compiler
   useEffect(() => {
-    if (restaurant.timeslots) {
-      setAvailableSlots(restaurant.timeslots.filter(slot => slot.status === 'active'));
-    }
+    const loadTimeSlots = async () => {
+      try {
+        setLoadingSlots(true);
+
+        if (restaurant?.timeslots && restaurant.timeslots.length > 0) {
+          const activeSlots = restaurant.timeslots.filter(
+            (slot) => slot.status === "active"
+          );
+          setAvailableSlots(activeSlots);
+          return;
+        }
+
+        if (restaurant?.restaurant_id) {
+          const response = await timeslotAPI.list(restaurant.restaurant_id);
+
+          if (response.success && response.data?.timeslots) {
+            const activeSlots = response.data.timeslots.filter(
+              (slot) => slot.status === "active"
+            );
+            setAvailableSlots(activeSlots);
+          } else {
+            setAvailableSlots([]);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to load time slots:", error);
+        setMessage({
+          type: "error",
+          text: "Failed to load available time slots. Please try again.",
+        });
+      } finally {
+        setLoadingSlots(false);
+      }
+    };
+
+    loadTimeSlots();
   }, [restaurant]);
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-    
-    // Reset availability when date or slot changes
-    if (e.target.name === 'reservation_date' || e.target.name === 'slot_id') {
+    const { name, value } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
+    if (
+      name === "reservation_date" ||
+      name === "slot_id" ||
+      name === "guest_count"
+    ) {
       setAvailability(null);
+      setMessage(null);
     }
   };
 
   const checkAvailability = async () => {
     if (!formData.reservation_date || !formData.slot_id || !formData.guest_count) {
-      alert('Please select date, time slot, and number of guests');
+      setMessage({
+        type: "error",
+        text: "Please select date, time slot, and number of guests.",
+      });
       return;
     }
 
-    setChecking(true);
-    const response = await reservationAPI.checkAvailability({
-      restaurant_id: restaurant.restaurant_id,
-      date: formData.reservation_date,
-      slot_id: parseInt(formData.slot_id),
-      guest_count: parseInt(formData.guest_count)
-    });
+    try {
+      setChecking(true);
+      setMessage(null);
 
-    if (response.success) {
-      setAvailability({ available: true, table: response.data.table });
-      alert('Table available! Proceed with booking.');
-    } else {
-      setAvailability({ available: false });
-      alert(response.message || 'Failed to check availability');
+      const response = await reservationAPI.checkAvailability({
+        restaurant_id: restaurant.restaurant_id,
+        date: formData.reservation_date,
+        slot_id: parseInt(formData.slot_id),
+        guest_count: parseInt(formData.guest_count),
+      });
+
+      if (response.success) {
+        setAvailability({
+          available: true,
+          table: response.data?.table || response.data?.assigned_table || null,
+          message: response.message || "Table available! You can confirm now.",
+        });
+
+        setMessage({
+          type: "success",
+          text: "Table available! You can confirm your reservation now.",
+        });
+      } else {
+        setAvailability({
+          available: false,
+          message: response.message || "No table available for this selection.",
+        });
+
+        setMessage({
+          type: "error",
+          text: response.message || "No table available for this selection.",
+        });
+      }
+    } catch (error) {
+      console.error("Availability check failed:", error);
+      setAvailability({
+        available: false,
+        message: "Failed to check availability.",
+      });
+
+      setMessage({
+        type: "error",
+        text: "Something went wrong while checking availability.",
+      });
+    } finally {
+      setChecking(false);
     }
-    setChecking(false);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!availability || !availability.available) {
-      alert('Please check availability first');
+      setMessage({
+        type: "error",
+        text: "Please check availability before confirming reservation.",
+      });
       return;
     }
 
-    setSubmitting(true);
-    const response = await reservationAPI.create({
-      restaurant_id: restaurant.restaurant_id,
-      date: formData.reservation_date,
-      slot_id: parseInt(formData.slot_id),
-      guest_count: parseInt(formData.guest_count),
-      special_request: formData.special_request || null
-    });
+    try {
+      setSubmitting(true);
+      setMessage(null);
 
-    if (response.success) {
-      alert('Reservation created successfully!');
-      onSuccess();
-    } else {
-      alert(response.error || 'Failed to create reservation');
+      const response = await reservationAPI.create({
+        restaurant_id: restaurant.restaurant_id,
+        date: formData.reservation_date,
+        slot_id: parseInt(formData.slot_id),
+        guest_count: parseInt(formData.guest_count),
+        special_request: formData.special_request || null,
+      });
+
+      if (response.success) {
+        setMessage({
+          type: "success",
+          text: "Reservation created successfully!",
+        });
+
+        setTimeout(() => {
+          onSuccess();
+        }, 800);
+      } else {
+        setMessage({
+          type: "error",
+          text: response.error || response.message || "Failed to create reservation.",
+        });
+      }
+    } catch (error) {
+      console.error("Reservation creation failed:", error);
+      setMessage({
+        type: "error",
+        text: "Something went wrong while creating reservation.",
+      });
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   const getMinDate = () => {
     const today = new Date();
-    return today.toISOString().split('T')[0];
+    return today.toISOString().split("T")[0];
   };
 
   const getMaxDate = () => {
     const maxDate = new Date();
     maxDate.setMonth(maxDate.getMonth() + 3);
-    return maxDate.toISOString().split('T')[0];
+    return maxDate.toISOString().split("T")[0];
   };
 
-  const selectedSlot = availableSlots.find(slot => slot.slot_id === parseInt(formData.slot_id));
+  const selectedSlot = availableSlots.find(
+    (slot) => slot.slot_id === parseInt(formData.slot_id)
+  );
+
+  const selectedTime = selectedSlot
+    ? `${selectedSlot.start_time.substring(0, 5)} - ${selectedSlot.end_time.substring(0, 5)}`
+    : "Not selected";
 
   return (
-    <div className="make-reservation">
-      <div className="reservation-header">
-        <MdRestaurant className="header-icon" />
-        <div>
-          <h1>Make a Reservation</h1>
-          <h2>{restaurant.name}</h2>
-          <p>{restaurant.location}</p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="reservation-form">
-        <div className="form-section">
-          <h3>Select Date & Time</h3>
-          
-          <div className="form-grid">
-            <div className="form-group">
-              <label>
-                <MdCalendarToday /> Reservation Date *
-              </label>
-              <input
-                type="date"
-                name="reservation_date"
-                value={formData.reservation_date}
-                onChange={handleChange}
-                min={getMinDate()}
-                max={getMaxDate()}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>
-                <MdAccessTime /> Time Slot *
-              </label>
-              <select
-                name="slot_id"
-                value={formData.slot_id}
-                onChange={handleChange}
-                required
-              >
-                <option value="">Select time slot</option>
-                {availableSlots.map((slot) => (
-                  <option key={slot.slot_id} value={slot.slot_id}>
-                    {slot.start_time.substring(0, 5)} - {slot.end_time.substring(0, 5)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>
-                <MdPeople /> Number of Guests *
-              </label>
-              <input
-                type="number"
-                name="guest_count"
-                value={formData.guest_count}
-                onChange={handleChange}
-                min="1"
-                max="20"
-                required
-              />
-            </div>
+    <div className="make-reservation-page">
+      <div className="reservation-shell">
+        <div className="reservation-hero">
+          <div className="hero-icon-box">
+            <MdRestaurant />
           </div>
 
-          <button 
-            type="button" 
-            className="btn-check-availability"
-            onClick={checkAvailability}
-            disabled={checking || !formData.reservation_date || !formData.slot_id}
-          >
-            {checking ? 'Checking...' : 'Check Availability'}
-          </button>
+          <div className="hero-content">
+            <span className="hero-label">DrukDine Reservation</span>
+            <h1>Reserve Your Table</h1>
+            <p>
+              Select your preferred date, time, and number of guests. We will
+              check table availability before confirming your booking.
+            </p>
 
-          {availability && (
-            <div className={`availability-result ${availability.available ? 'available' : 'unavailable'}`}>
-              {availability.available ? (
+            <div className="restaurant-mini-card">
+              <div>
+                <h2>{restaurant?.name || "Restaurant"}</h2>
+                <p>
+                  <MdLocationOn />
+                  {restaurant?.location || "Location not available"}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {message && (
+          <div className={`reservation-message ${message.type}`}>
+            {message.type === "success" ? <MdCheckCircle /> : <MdError />}
+            <span>{message.text}</span>
+          </div>
+        )}
+
+        <div className="reservation-layout">
+          <form onSubmit={handleSubmit} className="reservation-form-card">
+            <div className="section-heading">
+              <span>01</span>
+              <div>
+                <h3>Select Date & Time</h3>
+                <p>Choose when you would like to visit.</p>
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <div className="form-group">
+                <label>
+                  <MdCalendarToday />
+                  Reservation Date <b>*</b>
+                </label>
+                <input
+                  type="date"
+                  name="reservation_date"
+                  value={formData.reservation_date}
+                  onChange={handleChange}
+                  min={getMinDate()}
+                  max={getMaxDate()}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>
+                  <MdAccessTime />
+                  Time Slot <b>*</b>
+                </label>
+
+                <select
+                  name="slot_id"
+                  value={formData.slot_id}
+                  onChange={handleChange}
+                  required
+                  disabled={loadingSlots}
+                >
+                  <option value="">
+                    {loadingSlots
+                      ? "Loading time slots..."
+                      : availableSlots.length === 0
+                      ? "No time slots available"
+                      : "Select time slot"}
+                  </option>
+
+                  {availableSlots.map((slot) => (
+                    <option key={slot.slot_id} value={slot.slot_id}>
+                      {slot.start_time.substring(0, 5)} -{" "}
+                      {slot.end_time.substring(0, 5)}
+                    </option>
+                  ))}
+                </select>
+
+                {availableSlots.length === 0 && !loadingSlots && (
+                  <small className="field-error">
+                    No active time slots available for this restaurant.
+                  </small>
+                )}
+              </div>
+
+              <div className="form-group">
+                <label>
+                  <MdPeople />
+                  Guests <b>*</b>
+                </label>
+                <input
+                  type="number"
+                  name="guest_count"
+                  value={formData.guest_count}
+                  onChange={handleChange}
+                  min="1"
+                  max="20"
+                  required
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn-check-availability"
+              onClick={checkAvailability}
+              disabled={
+                checking ||
+                loadingSlots ||
+                !formData.reservation_date ||
+                !formData.slot_id
+              }
+            >
+              {checking ? (
+                <>
+                  <span className="small-spinner"></span>
+                  Checking Availability...
+                </>
+              ) : (
+                <>
+                  <MdTableRestaurant />
+                  Check Availability
+                </>
+              )}
+            </button>
+
+            {availability && (
+              <div
+                className={`availability-result ${
+                  availability.available ? "available" : "unavailable"
+                }`}
+              >
+                <div className="availability-icon">
+                  {availability.available ? <MdCheckCircle /> : <MdError />}
+                </div>
+
                 <div>
-                  <h4>✓ Table Available!</h4>
-                  {availability.assigned_table && (
-                    <p>Table {availability.assigned_table.table_number} (Capacity: {availability.assigned_table.capacity}) will be reserved for you</p>
+                  <h4>
+                    {availability.available
+                      ? "Table Available!"
+                      : "Not Available"}
+                  </h4>
+
+                  {availability.available ? (
+                    <>
+                      <p>{availability.message}</p>
+
+                      {availability.table && (
+                        <p className="table-info">
+                          Table {availability.table.table_number} · Capacity{" "}
+                          {availability.table.capacity}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p>{availability.message}</p>
                   )}
                 </div>
+              </div>
+            )}
+
+            <div className="section-divider"></div>
+
+            <div className="section-heading">
+              <span>02</span>
+              <div>
+                <h3>Additional Information</h3>
+                <p>Add any request for the restaurant team.</p>
+              </div>
+            </div>
+
+            <div className="form-group full-width">
+              <label>
+                <MdNotes />
+                Special Requests
+              </label>
+
+              <textarea
+                name="special_request"
+                value={formData.special_request}
+                onChange={handleChange}
+                rows="5"
+                placeholder="Example: Window seat, birthday setup, allergies, dietary restrictions..."
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="btn-submit-reservation"
+              disabled={!availability || !availability.available || submitting}
+            >
+              {submitting ? (
+                <>
+                  <span className="small-spinner"></span>
+                  Creating Reservation...
+                </>
               ) : (
-                <div>
-                  <h4>✗ Not Available</h4>
-                  <p>{availability.message}</p>
-                </div>
+                "Confirm Reservation"
               )}
-            </div>
-          )}
-        </div>
+            </button>
+          </form>
 
-        <div className="form-section">
-          <h3>Additional Information</h3>
-          
-          <div className="form-group full-width">
-            <label>Special Requests (Optional)</label>
-            <textarea
-              name="special_request"
-              value={formData.special_request}
-              onChange={handleChange}
-              rows="4"
-              placeholder="Any dietary restrictions, allergies, or special occasions we should know about?"
-            />
-          </div>
-        </div>
+          <aside className="reservation-summary-card">
+            <div className="summary-header">
+              <h3>Reservation Summary</h3>
+              <p>Review your booking details.</p>
+            </div>
 
-        <div className="reservation-summary">
-          <h3>Reservation Summary</h3>
-          <div className="summary-grid">
-            <div>
-              <strong>Restaurant:</strong>
-              <p>{restaurant.name}</p>
-            </div>
-            <div>
-              <strong>Date:</strong>
-              <p>{formData.reservation_date || 'Not selected'}</p>
-            </div>
-            <div>
-              <strong>Time:</strong>
-              <p>{selectedSlot ? `${selectedSlot.start_time.substring(0, 5)} - ${selectedSlot.end_time.substring(0, 5)}` : 'Not selected'}</p>
-            </div>
-            <div>
-              <strong>Guests:</strong>
-              <p>{formData.guest_count} {formData.guest_count === '1' ? 'person' : 'people'}</p>
-            </div>
-          </div>
-        </div>
+            <div className="summary-list">
+              <div className="summary-item">
+                <span>Restaurant</span>
+                <strong>{restaurant?.name || "Not available"}</strong>
+              </div>
 
-        <button 
-          type="submit" 
-          className="btn-submit-reservation"
-          disabled={!availability || !availability.available || submitting}
-        >
-          {submitting ? 'Creating Reservation...' : 'Confirm Reservation'}
-        </button>
-      </form>
+              <div className="summary-item">
+                <span>Location</span>
+                <strong>{restaurant?.location || "Not available"}</strong>
+              </div>
+
+              <div className="summary-item">
+                <span>Date</span>
+                <strong>{formData.reservation_date || "Not selected"}</strong>
+              </div>
+
+              <div className="summary-item">
+                <span>Time</span>
+                <strong>{selectedTime}</strong>
+              </div>
+
+              <div className="summary-item">
+                <span>Guests</span>
+                <strong>
+                  {formData.guest_count}{" "}
+                  {formData.guest_count === "1" ? "person" : "people"}
+                </strong>
+              </div>
+            </div>
+
+            <div className="summary-note">
+              <MdRestaurant />
+              <p>
+                Your reservation will only be confirmed after table availability
+                is successfully checked.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </div>
     </div>
   );
 };

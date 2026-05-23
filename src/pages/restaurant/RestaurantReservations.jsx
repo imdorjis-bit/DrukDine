@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { MdEventNote, MdPerson, MdCalendarToday, MdAccessTime, MdTableBar, MdPeople } from 'react-icons/md';
 import { reservationAPI } from '../../services/api';
+import { showSuccess, showError, showConfirm } from '../../utils/alert';
 import './RestaurantOwner.css';
 
 const RestaurantReservations = ({ restaurantId }) => {
@@ -26,14 +27,19 @@ const RestaurantReservations = ({ restaurantId }) => {
   }, [restaurantId, loadReservations]);
 
   const handleStatusUpdate = async (reservationId, newStatus) => {
-    if (!confirm(`Are you sure you want to mark this reservation as ${newStatus}?`)) return;
+    const confirmed = await showConfirm({
+      title: 'Update Reservation',
+      text: `Are you sure you want to mark this reservation as ${newStatus}?`,
+      confirmButtonText: 'Update'
+    });
+    if (!confirmed) return;
 
     const response = await reservationAPI.updateStatus(reservationId, newStatus);
     if (response.success) {
-      alert('Reservation status updated successfully!');
+      showSuccess('Reservation status updated successfully!');
       loadReservations();
     } else {
-      alert(response.error || 'Failed to update reservation status');
+      showError(response.error || 'Failed to update reservation status');
     }
   };
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { MdSchedule, MdAdd, MdEdit, MdDelete } from 'react-icons/md';
 import { timeslotAPI } from '../../services/api';
+import { showSuccess, showError, showConfirm } from '../../utils/alert';
 import './RestaurantOwner.css';
 
 const ManageTimeSlots = ({ restaurantId, userRole }) => {
@@ -49,11 +50,11 @@ const ManageTimeSlots = ({ restaurantId, userRole }) => {
         ...formData
       });
       if (response.success) {
-        alert('Time slot updated successfully!');
+        showSuccess('Time slot updated successfully!');
         resetForm();
         loadTimeSlots();
       } else {
-        alert(response.error || 'Failed to update time slot');
+        showError(response.error || 'Failed to update time slot');
       }
     } else {
       // Add new slot
@@ -62,11 +63,11 @@ const ManageTimeSlots = ({ restaurantId, userRole }) => {
         ...formData
       });
       if (response.success) {
-        alert('Time slot added successfully!');
+        showSuccess('Time slot added successfully!');
         resetForm();
         loadTimeSlots();
       } else {
-        alert(response.error || 'Failed to add time slot');
+        showError(response.error || 'Failed to add time slot');
       }
     }
   };
@@ -82,14 +83,19 @@ const ManageTimeSlots = ({ restaurantId, userRole }) => {
   };
 
   const handleDelete = async (slotId) => {
-    if (!confirm('Are you sure you want to delete this time slot? This cannot be undone.')) return;
+    const confirmed = await showConfirm({
+      title: 'Delete Time Slot',
+      text: 'Are you sure you want to delete this time slot? This cannot be undone.',
+      confirmButtonText: 'Delete'
+    });
+    if (!confirmed) return;
 
     const response = await timeslotAPI.delete(slotId);
     if (response.success) {
-      alert('Time slot deleted successfully!');
+      showSuccess('Time slot deleted successfully!');
       loadTimeSlots();
     } else {
-      alert(response.error || 'Failed to delete time slot');
+      showError(response.error || 'Failed to delete time slot');
     }
   };
 

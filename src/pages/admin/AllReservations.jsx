@@ -1,25 +1,76 @@
 import React, { useState, useEffect } from 'react';
-import { MdEventNote, MdRestaurant, MdPerson, MdCalendarToday, MdAccessTime } from 'react-icons/md';
-import { reservationAPI } from '../../services/api';
+import { MdEventNote, MdRestaurant, MdPerson, MdCalendarToday, MdAccessTime, MdArrowBack } from 'react-icons/md';
+import { reservationAPI, restaurantAPI } from '../../services/api';
 
 const AllReservations = () => {
+  const [view, setView] = useState('restaurants'); // 'restaurants' or 'reservations'
+  const [restaurants, setRestaurants] = useState([]);
   const [reservations, setReservations] = useState([]);
+  const [selectedRestaurant, setSelectedRestaurant] = useState(null);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
-  const loadReservations = async () => {
+  // Load restaurants on mount
+  useEffect(() => {
+    loadRestaurants();
+  }, []);
+
+  const loadRestaurants = async () => {
     setLoading(true);
-    const response = await reservationAPI.getAll();
-    if (response.success) {
-      setReservations(response.data.reservations);
+    try {
+      const response = await restaurantAPI.list();
+      if (response.success) {
+        setRestaurants(response.data.restaurants || []);
+      }
+    } catch (error) {
+      console.error('Failed to load restaurants:', error);
     }
     setLoading(false);
   };
 
-  // eslint-disable-next-line react-compiler/react-compiler
-  useEffect(() => {
-    loadReservations();
-  }, []);
+  const loadRestaurantReservations = async (restaurantId) => {
+    setLoading(true);
+    try {
+      let url = `http://localhost/Restaurant_reservation_system/backend/api/reservations.php?action=all&restaurant_id=${restaurantId}`;
+      
+      if (fromDate) {
+        url += `&from_date=${fromDate}`;
+      }
+      
+      if (toDate) {
+        url += `&to_date=${toDate}`;
+      }
+
+      const response = await fetch(url, {
+        credentials: 'include'
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setReservations(data.data.reservations || []);
+      }
+    } catch (error) {
+      console.error('Failed to load reservations:', error);
+    }
+    setLoading(false);
+  };
+
+  const handleSelectRestaurant = (restaurant) => {
+    setSelectedRestaurant(restaurant);
+    setView('reservations');
+    loadRestaurantReservations(restaurant.restaurant_id);
+  };
+
+  const handleBackToRestaurants = () => {
+    setView('restaurants');
+    setSelectedRestaurant(null);
+    setFilterStatus('all');
+    setFromDate('');
+    setToDate('');
+  };
 
   const getStatusBadgeClass = (status) => {
     const statusClasses = {
@@ -50,19 +101,95 @@ const AllReservations = () => {
     return timeString.substring(0, 5);
   };
 
-  if (loading) {
-    return <div className="admin-loading">Loading reservations...</div>;
+  const handleResetFilters = () => {
+    setFilterStatus('all');
+    setFromDate('');
+    setToDate('');
+  };
+
+  const getMonthAgo = () => {
+    const date = new Date();
+    date.setMonth(date.getMonth() - 1);
+    return date.toISOString().split('T')[0];
+  };
+
+  const getTodayDate = () => {
+    return new Date().toISOString().split('T')[0];
+  };
+
+  if (loading && restaurants.length === 0) {
+    return <div className="admin-loading">Loading...</div>;
   }
 
+  // VIEW 1: Show all restaurants
+  if (view === 'restaurants') {
+    return (
+      <div className="admin-all-reservations">
+        <div className="page-header">
+          <h1 className="admin-page-title">Restaurants</h1>
+          
+        </div>
+
+        {restaurants.length === 0 ? (
+          <div className="empty-state">
+            <MdRestaurant />
+            <h3>No Restaurants Found</h3>
+            <p>No restaurants are available.</p>
+          </div>
+        ) : (
+          <div className="restaurants-grid">
+            {restaurants.map((restaurant) => (
+              <div 
+                key={restaurant.restaurant_id}
+                className="restaurant-card"
+                onClick={() => handleSelectRestaurant(restaurant)}
+              >
+                <div className="restaurant-card-header">
+                  <MdRestaurant className="restaurant-icon" />
+                </div>
+                <div className="restaurant-card-body">
+                  <h3>{restaurant.name}</h3>
+                  <p className="restaurant-cuisine">{restaurant.cuisine_type}</p>
+                  <p className="restaurant-location">{restaurant.location}</p>
+                  <p className="restaurant-contact">{restaurant.contact_number}</p>
+                </div>
+                <div className="restaurant-card-footer">
+                  <span className="view-btn">View Reservations →</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // VIEW 2: Show reservations for selected restaurant
   return (
     <div className="admin-all-reservations">
       <div className="page-header">
-        <h1 className="admin-page-title">All Reservations</h1>
-        <div className="filter-controls">
+        <div className="header-with-back">
+          <button 
+            className="btn-back"
+            onClick={handleBackToRestaurants}
+          >
+            <MdArrowBack /> Back to Restaurants
+          </button>
+          <div>
+            <h1 className="admin-page-title">{selectedRestaurant?.name}</h1>
+            <p className="header-subtitle">{selectedRestaurant?.location} • {selectedRestaurant?.cuisine_type}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Controls */}
+      <div className="filter-panel">
+        <div className="filter-group">
+          <label>Status</label>
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="status-filter"
+            className="filter-select"
           >
             <option value="all">All Status</option>
             <option value="pending">Pending</option>
@@ -72,13 +199,73 @@ const AllReservations = () => {
             <option value="no_show">No Show</option>
           </select>
         </div>
+
+        <div className="filter-group">
+          <label>From Date</label>
+          <input
+            type="date"
+            value={fromDate}
+            onChange={(e) => {
+              setFromDate(e.target.value);
+              loadRestaurantReservations(selectedRestaurant.restaurant_id);
+            }}
+            className="filter-input"
+          />
+        </div>
+
+        <div className="filter-group">
+          <label>To Date</label>
+          <input
+            type="date"
+            value={toDate}
+            onChange={(e) => {
+              setToDate(e.target.value);
+              loadRestaurantReservations(selectedRestaurant.restaurant_id);
+            }}
+            className="filter-input"
+          />
+        </div>
+
+        <div className="filter-group filter-actions">
+          <button 
+            onClick={() => {
+              setFromDate(getMonthAgo());
+              setToDate(getTodayDate());
+              loadRestaurantReservations(selectedRestaurant.restaurant_id);
+            }}
+            className="quick-filter-btn"
+          >
+            Last 30 Days
+          </button>
+          <button 
+            onClick={() => {
+              const threeMonths = new Date();
+              threeMonths.setMonth(threeMonths.getMonth() - 3);
+              setFromDate(threeMonths.toISOString().split('T')[0]);
+              setToDate(getTodayDate());
+              loadRestaurantReservations(selectedRestaurant.restaurant_id);
+            }}
+            className="quick-filter-btn"
+          >
+            Last 3 Months
+          </button>
+          <button 
+            onClick={() => {
+              handleResetFilters();
+              loadRestaurantReservations(selectedRestaurant.restaurant_id);
+            }}
+            className="reset-filter-btn"
+          >
+            Reset Filters
+          </button>
+        </div>
       </div>
 
       {filteredReservations.length === 0 ? (
         <div className="empty-state">
           <MdEventNote />
           <h3>No Reservations Found</h3>
-          <p>No reservations match the selected filter.</p>
+          <p>No reservations match the selected filters.</p>
         </div>
       ) : (
         <div className="reservations-table-container">
@@ -87,7 +274,6 @@ const AllReservations = () => {
               <tr>
                 <th>ID</th>
                 <th>Customer</th>
-                <th>Restaurant</th>
                 <th>Date & Time</th>
                 <th>Table</th>
                 <th>Guests</th>
@@ -106,12 +292,6 @@ const AllReservations = () => {
                         <div>{reservation.customer_name}</div>
                         <div className="text-small">{reservation.customer_email}</div>
                       </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="restaurant-info">
-                      <MdRestaurant className="icon-inline" />
-                      {reservation.restaurant_name}
                     </div>
                   </td>
                   <td>

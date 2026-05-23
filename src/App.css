@@ -41,3 +41,73 @@
 .read-the-docs {
   color: #888;
 }
+
+.screen-loader-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(8px);
+  z-index: 99999;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 80px;
+}
+
+.screen-loader-card {
+  width: 340px;
+  background: #ffffff;
+  border-radius: 28px;
+  padding: 38px 32px;
+  text-align: center;
+  box-shadow: 0 25px 80px rgba(15, 23, 42, 0.35);
+  animation: loaderDrop 0.3s ease;
+}
+
+.loader-brand {
+  margin-top: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.loader-brand svg {
+  font-size: 32px;
+  color: #ea580c;
+}
+
+.loader-brand h3 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 900;
+  color: #431407;
+}
+
+.screen-loader-card p {
+  margin: 12px 0 0;
+  color: #9a3412;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.page-disabled {
+  pointer-events: none;
+  user-select: none;
+  filter: blur(1px);
+}
+
+@keyframes loaderDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-25px) scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

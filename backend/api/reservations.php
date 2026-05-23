@@ -5,7 +5,7 @@
  */
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if (preg_match('/^http:\/\/localhost:\d+$/', $origin)) {
+if (preg_match('/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/', $origin)) {
     header('Access-Control-Allow-Origin: ' . $origin);
 }
 header('Access-Control-Allow-Methods: POST, GET, PUT, DELETE, OPTIONS');
@@ -257,17 +257,39 @@ function getAllReservations() {
         return;
     }
     
-    $reservations = fetchAll(
-        "SELECT r.*, u.full_name as customer_name, res.name as restaurant_name, 
-                rt.table_number, t.start_time, t.end_time 
-         FROM reservations r 
-         JOIN users u ON r.customer_id = u.user_id 
-         JOIN restaurants res ON r.restaurant_id = res.restaurant_id 
-         JOIN restaurant_tables rt ON r.table_id = rt.table_id 
-         JOIN time_slots t ON r.slot_id = t.slot_id 
-         ORDER BY r.reservation_date DESC, t.start_time DESC 
-         LIMIT 100"
-    );
+    $restaurantId = $_GET['restaurant_id'] ?? null;
+    $fromDate = $_GET['from_date'] ?? null;
+    $toDate = $_GET['to_date'] ?? null;
+    
+    $sql = "SELECT r.*, u.full_name as customer_name, u.email as customer_email, res.name as restaurant_name, res.restaurant_id,
+                    rt.table_number, rt.table_id, t.start_time, t.end_time 
+            FROM reservations r 
+            JOIN users u ON r.customer_id = u.user_id 
+            JOIN restaurants res ON r.restaurant_id = res.restaurant_id 
+            JOIN restaurant_tables rt ON r.table_id = rt.table_id 
+            JOIN time_slots t ON r.slot_id = t.slot_id 
+            WHERE 1=1";
+    
+    $params = [];
+    
+    if ($restaurantId) {
+        $sql .= " AND r.restaurant_id = ?";
+        $params[] = $restaurantId;
+    }
+    
+    if ($fromDate) {
+        $sql .= " AND r.reservation_date >= ?";
+        $params[] = $fromDate;
+    }
+    
+    if ($toDate) {
+        $sql .= " AND r.reservation_date <= ?";
+        $params[] = $toDate;
+    }
+    
+    $sql .= " ORDER BY r.reservation_date DESC, t.start_time DESC";
+    
+    $reservations = fetchAll($sql, $params);
     
     sendResponse(true, 'Reservations retrieved', ['reservations' => $reservations]);
 }

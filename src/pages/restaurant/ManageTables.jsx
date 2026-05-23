@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { MdTableBar, MdAdd, MdEdit, MdDelete } from 'react-icons/md';
+import { MdTableBar, MdAdd, MdEdit, MdDelete, MdEventSeat } from 'react-icons/md';
 import { tableAPI } from '../../services/api';
+import { showSuccess, showError, showConfirm } from '../../utils/alert';
 import './RestaurantOwner.css';
 
 const ManageTables = ({ restaurantId, userRole }) => {
@@ -8,24 +9,35 @@ const ManageTables = ({ restaurantId, userRole }) => {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingTable, setEditingTable] = useState(null);
+
   const [formData, setFormData] = useState({
     table_number: '',
     capacity: '',
-    status: 'available'
+    status: 'available',
+    description: ''
   });
-  
+
   const isReadOnly = userRole === 'staff';
 
   const loadTables = useCallback(async () => {
     setLoading(true);
-    const response = await tableAPI.list(restaurantId);
-    if (response.success) {
-      setTables(response.data.tables);
+
+    try {
+      const response = await tableAPI.list(restaurantId);
+
+      if (response.success) {
+        setTables(response.data.tables || []);
+      } else {
+        showError(response.error || response.message || 'Failed to load tables');
+      }
+    } catch (error) {
+      console.error('Load tables error:', error);
+      showError('Failed to load tables');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, [restaurantId]);
 
-  // eslint-disable-next-line react-compiler/react-compiler
   useEffect(() => {
     if (restaurantId) {
       loadTables();
@@ -33,63 +45,89 @@ const ManageTables = ({ restaurantId, userRole }) => {
   }, [restaurantId, loadTables]);
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
+
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [name]: value
     });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (editingTable) {
-      // Update existing table
-      const response = await tableAPI.update({
-        table_id: editingTable.table_id,
-        ...formData
-      });
-      if (response.success) {
-        alert('Table updated successfully!');
-        resetForm();
-        loadTables();
+    const payload = {
+      ...formData,
+      capacity: Number(formData.capacity)
+    };
+
+    try {
+      if (editingTable) {
+        const response = await tableAPI.update({
+          table_id: editingTable.table_id,
+          ...payload
+        });
+
+        if (response.success) {
+          showSuccess('Table updated successfully!');
+          resetForm();
+          loadTables();
+        } else {
+          showError(response.error || response.message || 'Failed to update table');
+        }
       } else {
-        alert(response.error || 'Failed to update table');
+        const response = await tableAPI.add({
+          restaurant_id: restaurantId,
+          ...payload
+        });
+
+        if (response.success) {
+          showSuccess('Table added successfully!');
+          resetForm();
+          loadTables();
+        } else {
+          showError(response.error || response.message || 'Failed to add table');
+        }
       }
-    } else {
-      // Add new table
-      const response = await tableAPI.add({
-        restaurant_id: restaurantId,
-        ...formData
-      });
-      if (response.success) {
-        alert('Table added successfully!');
-        resetForm();
-        loadTables();
-      } else {
-        alert(response.error || 'Failed to add table');
-      }
+    } catch (error) {
+      console.error('Submit table error:', error);
+      showError('Something went wrong');
     }
   };
 
   const handleEdit = (table) => {
     setEditingTable(table);
+
     setFormData({
-      table_number: table.table_number,
-      capacity: table.capacity.toString(),
-      status: table.status
+      table_number: table.table_number || '',
+      capacity: table.capacity ? table.capacity.toString() : '',
+      status: table.status || 'available',
+      description: table.description || ''
     });
+
     setShowForm(true);
   };
 
   const handleDelete = async (tableId) => {
-    if (!confirm('Are you sure you want to delete this table? This cannot be undone.')) return;
+    const confirmed = await showConfirm({
+      title: 'Delete Table',
+      text: 'Are you sure you want to delete this table? This cannot be undone.',
+      confirmButtonText: 'Delete'
+    });
+    if (!confirmed) return;
 
-    const response = await tableAPI.delete(tableId);
-    if (response.success) {
-      alert('Table deleted successfully!');
-      loadTables();
-    } else {
-      alert(response.error || 'Failed to delete table');
+    try {
+      const response = await tableAPI.delete(tableId);
+
+      if (response.success) {
+        showSuccess('Table deleted successfully!');
+        loadTables();
+      } else {
+        showError(response.error || response.message || 'Failed to delete table');
+      }
+    } catch (error) {
+      console.error('Delete table error:', error);
+      showError('Failed to delete table');
     }
   };
 
@@ -97,15 +135,25 @@ const ManageTables = ({ restaurantId, userRole }) => {
     setFormData({
       table_number: '',
       capacity: '',
-      status: 'available'
+      status: 'available',
+      description: ''
     });
+
     setEditingTable(null);
     setShowForm(false);
   };
 
   const getStatusBadgeClass = (status) => {
-    return status === 'available' ? 'badge-available' : 
-           status === 'occupied' ? 'badge-occupied' : 'badge-maintenance';
+    return status === 'available'
+      ? 'badge-available'
+      : status === 'occupied'
+      ? 'badge-occupied'
+      : 'badge-maintenance';
+  };
+
+  const formatStatus = (status) => {
+    if (!status) return 'Unknown';
+    return status.charAt(0).toUpperCase() + status.slice(1);
   };
 
   if (loading) {
@@ -115,11 +163,27 @@ const ManageTables = ({ restaurantId, userRole }) => {
   return (
     <div className="manage-tables">
       <div className="page-header">
-        <h1 className="owner-page-title">{isReadOnly ? 'View Tables' : 'Manage Tables'}</h1>
+        <div>
+          <h1 className="owner-page-title">
+            {isReadOnly ? 'View Tables' : 'Manage Tables'}
+          </h1>
+          <p className="owner-page-subtitle">
+            {isReadOnly
+              ? 'View available restaurant tables and seating details.'
+              : 'Create, update, and organize restaurant table details.'}
+          </p>
+        </div>
+
         {!isReadOnly && (
-          <button 
-            className="btn-add" 
-            onClick={() => setShowForm(!showForm)}
+          <button
+            className="btn-add"
+            onClick={() => {
+              if (showForm) {
+                resetForm();
+              } else {
+                setShowForm(true);
+              }
+            }}
           >
             <MdAdd />
             {showForm ? 'Cancel' : 'Add Table'}
@@ -131,7 +195,7 @@ const ManageTables = ({ restaurantId, userRole }) => {
         <div className="form-container">
           <form onSubmit={handleSubmit} className="table-form">
             <h3>{editingTable ? 'Edit Table' : 'Add New Table'}</h3>
-            
+
             <div className="form-row">
               <div className="form-group">
                 <label>Table Number *</label>
@@ -174,10 +238,24 @@ const ManageTables = ({ restaurantId, userRole }) => {
               </div>
             </div>
 
+            <div className="form-row">
+              <div className="form-group full-width">
+                <label>Description</label>
+                <textarea
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
+                  rows="3"
+                  placeholder="e.g., Window side table, family table, private corner, suitable for couples"
+                />
+              </div>
+            </div>
+
             <div className="form-actions">
               <button type="submit" className="btn-submit">
                 {editingTable ? 'Update Table' : 'Add Table'}
               </button>
+
               <button type="button" className="btn-cancel" onClick={resetForm}>
                 Cancel
               </button>
@@ -186,41 +264,94 @@ const ManageTables = ({ restaurantId, userRole }) => {
         </div>
       )}
 
+      <div className="tables-summary">
+        <div className="summary-card">
+          <span>Total Tables</span>
+          <strong>{tables.length}</strong>
+        </div>
+
+        <div className="summary-card">
+          <span>Available</span>
+          <strong>
+            {tables.filter((table) => table.status === 'available').length}
+          </strong>
+        </div>
+
+        <div className="summary-card">
+          <span>Occupied</span>
+          <strong>
+            {tables.filter((table) => table.status === 'occupied').length}
+          </strong>
+        </div>
+
+        <div className="summary-card">
+          <span>Maintenance</span>
+          <strong>
+            {tables.filter((table) => table.status === 'maintenance').length}
+          </strong>
+        </div>
+      </div>
+
       <div className="tables-section">
         {tables.length === 0 ? (
           <div className="empty-state">
             <MdTableBar />
             <h3>No Tables Found</h3>
-            <p>{isReadOnly ? 'No tables configured yet.' : 'Add tables to start accepting reservations.'}</p>
+            <p>
+              {isReadOnly
+                ? 'No tables configured yet.'
+                : 'Add tables to start accepting reservations.'}
+            </p>
           </div>
         ) : (
-          <div className="tables-grid">
+          <div className="tables-grid beautified-tables-grid">
             {tables.map((table) => (
-              <div key={table.table_id} className="table-card">
-                <div className="table-header">
-                  <h3>Table {table.table_number}</h3>
+              <div key={table.table_id} className="table-card beautified-table-card">
+                <div className="table-card-top">
+                  <div className="table-icon-box">
+                    <MdTableBar />
+                  </div>
+
+                  <div className="table-title-area">
+                    <h3>Table {table.table_number}</h3>
+                    <p>{table.capacity} seat capacity</p>
+                  </div>
+
                   <span className={`badge ${getStatusBadgeClass(table.status)}`}>
-                    {table.status}
+                    {formatStatus(table.status)}
                   </span>
                 </div>
 
-                <div className="table-body">
-                  <div className="table-info">
-                    <span className="info-label">Capacity:</span>
-                    <span className="info-value">{table.capacity} seats</span>
+                <div className="table-card-content">
+                  <div className="table-stat-box">
+                    <span className="stat-label">Capacity</span>
+                    <strong>{table.capacity}</strong>
+                    <span className="stat-small">
+                      <MdEventSeat /> Seats
+                    </span>
+                  </div>
+
+                  <div className="table-description-box">
+                    <span className="info-label">Description</span>
+                    <p>
+                      {table.description && table.description.trim() !== ''
+                        ? table.description
+                        : 'No description added for this table.'}
+                    </p>
                   </div>
                 </div>
 
                 {!isReadOnly && (
-                  <div className="table-actions">
-                    <button 
-                      className="btn-edit" 
+                  <div className="table-actions beautified-actions">
+                    <button
+                      className="btn-edit"
                       onClick={() => handleEdit(table)}
                     >
                       <MdEdit /> Edit
                     </button>
-                    <button 
-                      className="btn-delete" 
+
+                    <button
+                      className="btn-delete"
                       onClick={() => handleDelete(table.table_id)}
                     >
                       <MdDelete /> Delete
