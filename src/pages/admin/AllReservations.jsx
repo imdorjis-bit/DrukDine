@@ -1,6 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { MdEventNote, MdRestaurant, MdPerson, MdCalendarToday, MdAccessTime, MdArrowBack } from 'react-icons/md';
-import { reservationAPI, restaurantAPI } from '../../services/api';
+import { restaurantAPI } from '../../services/api';
+import { parseDateToISO, formatDateDisplay } from '../../utils/validation';
+
+const BACKEND_BASE_URL = 'http://localhost/Restaurant_reservation_system/backend/';
+
+const getImageUrl = (imagePath) => {
+  if (!imagePath) return null;
+  if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+    return imagePath;
+  }
+  return `${BACKEND_BASE_URL}${imagePath}`;
+};
+
+const getRestaurantImageUrl = (restaurant) => {
+  const mainImage = restaurant.images?.find((image) => image.image_type === 'main');
+  const firstImage = restaurant.images?.[0];
+  const imagePath =
+    restaurant.featured_image ||
+    restaurant.main_image_url ||
+    restaurant.image_url ||
+    mainImage?.image_url ||
+    firstImage?.image_url;
+
+  return getImageUrl(imagePath);
+};
 
 const AllReservations = () => {
   const [view, setView] = useState('restaurants'); // 'restaurants' or 'reservations'
@@ -36,11 +60,13 @@ const AllReservations = () => {
       let url = `http://localhost/Restaurant_reservation_system/backend/api/reservations.php?action=all&restaurant_id=${restaurantId}`;
       
       if (fromDate) {
-        url += `&from_date=${fromDate}`;
+        const isoFrom = parseDateToISO(fromDate);
+        if (isoFrom) url += `&from_date=${isoFrom}`;
       }
       
       if (toDate) {
-        url += `&to_date=${toDate}`;
+        const isoTo = parseDateToISO(toDate);
+        if (isoTo) url += `&to_date=${isoTo}`;
       }
 
       const response = await fetch(url, {
@@ -89,7 +115,7 @@ const AllReservations = () => {
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { 
+    return date.toLocaleDateString('en-GB', { 
       year: 'numeric', 
       month: 'short', 
       day: 'numeric' 
@@ -110,11 +136,11 @@ const AllReservations = () => {
   const getMonthAgo = () => {
     const date = new Date();
     date.setMonth(date.getMonth() - 1);
-    return date.toISOString().split('T')[0];
+    return formatDateDisplay(date.toISOString().split('T')[0]);
   };
 
   const getTodayDate = () => {
-    return new Date().toISOString().split('T')[0];
+    return formatDateDisplay(new Date().toISOString().split('T')[0]);
   };
 
   if (loading && restaurants.length === 0) {
@@ -138,14 +164,25 @@ const AllReservations = () => {
           </div>
         ) : (
           <div className="restaurants-grid">
-            {restaurants.map((restaurant) => (
+            {restaurants.map((restaurant) => {
+              const restaurantImageUrl = getRestaurantImageUrl(restaurant);
+
+              return (
               <div 
                 key={restaurant.restaurant_id}
                 className="restaurant-card"
                 onClick={() => handleSelectRestaurant(restaurant)}
               >
-                <div className="restaurant-card-header">
-                  <MdRestaurant className="restaurant-icon" />
+                <div className={`restaurant-card-header ${restaurantImageUrl ? 'has-image' : ''}`}>
+                  {restaurantImageUrl ? (
+                    <img
+                      src={restaurantImageUrl}
+                      alt={restaurant.name}
+                      className="restaurant-card-image"
+                    />
+                  ) : (
+                    <MdRestaurant className="restaurant-icon" />
+                  )}
                 </div>
                 <div className="restaurant-card-body">
                   <h3>{restaurant.name}</h3>
@@ -157,7 +194,8 @@ const AllReservations = () => {
                   <span className="view-btn">View Reservations →</span>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -203,7 +241,9 @@ const AllReservations = () => {
         <div className="filter-group">
           <label>From Date</label>
           <input
-            type="date"
+            type="text"
+            inputMode="numeric"
+            placeholder="dd/mm/yyyy"
             value={fromDate}
             onChange={(e) => {
               setFromDate(e.target.value);
@@ -216,7 +256,9 @@ const AllReservations = () => {
         <div className="filter-group">
           <label>To Date</label>
           <input
-            type="date"
+            type="text"
+            inputMode="numeric"
+            placeholder="dd/mm/yyyy"
             value={toDate}
             onChange={(e) => {
               setToDate(e.target.value);
@@ -241,7 +283,7 @@ const AllReservations = () => {
             onClick={() => {
               const threeMonths = new Date();
               threeMonths.setMonth(threeMonths.getMonth() - 3);
-              setFromDate(threeMonths.toISOString().split('T')[0]);
+              setFromDate(formatDateDisplay(threeMonths.toISOString().split('T')[0]));
               setToDate(getTodayDate());
               loadRestaurantReservations(selectedRestaurant.restaurant_id);
             }}
@@ -278,6 +320,7 @@ const AllReservations = () => {
                 <th>Table</th>
                 <th>Guests</th>
                 <th>Status</th>
+                <th>Bill Proof</th>
                 <th>Special Request</th>
               </tr>
             </thead>
@@ -317,6 +360,20 @@ const AllReservations = () => {
                     <span className={`badge ${getStatusBadgeClass(reservation.status)}`}>
                       {reservation.status.replace('_', ' ')}
                     </span>
+                  </td>
+                  <td>
+                    {reservation.bill_proof_url ? (
+                      <a
+                        href={getImageUrl(reservation.bill_proof_url)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="view-btn"
+                      >
+                        View Bill
+                      </a>
+                    ) : (
+                      '-'
+                    )}
                   </td>
                   <td>
                     <div className="special-request">

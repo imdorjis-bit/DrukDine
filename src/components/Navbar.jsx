@@ -6,7 +6,9 @@ const Navbar = ({ navigateTo, scrollToSection }) => {
     <nav className="navbar">
       <div className="navbar-container">
         <div className="navbar-logo" onClick={() => scrollToSection?.('hero')}>
-          <div className="logo-icon"><IoRestaurant /></div>
+          <div className="logo-icon">
+            <IoRestaurant className="logo-svg" />
+          </div>
           <h1>DrukDine</h1>
         </div>
 

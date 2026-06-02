@@ -129,13 +129,30 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 968px) {
   .admin-sidebar {
-    width: 200px;
+    width: 250px;
   }
 
   .admin-content {
-    margin-left: 200px;
+    margin-left: 250px;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-layout {
+    flex-direction: column;
+  }
+
+  .admin-sidebar {
+    width: 100%;
+    position: relative;
+    height: auto;
+    box-shadow: none;
+  }
+
+  .admin-content {
+    margin-left: 0;
   }
 
   .admin-logo {
@@ -146,12 +163,27 @@
     font-size: 1.25rem;
   }
 
+  .admin-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.75rem 0 1rem;
+  }
+
   .nav-item {
-    padding: 0.875rem 1rem;
+    flex: 1 1 48%;
+    padding: 0.85rem 0.9rem;
     font-size: 0.95rem;
+    justify-content: center;
+    text-align: center;
   }
 
   .nav-item svg {
-    font-size: 1.25rem;
+    font-size: 1.2rem;
+  }
+
+  .admin-footer {
+    padding: 1rem;
   }
 }

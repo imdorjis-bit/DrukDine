@@ -109,11 +109,20 @@ function listRestaurants()
 {
     $location = $_GET['location'] ?? null;
 
-    $sql = "SELECT r.*, 
-                   u.full_name AS owner_name, 
-                   u.email AS owner_email
+    $sql = "SELECT r.*,
+                   u.full_name AS owner_name,
+                   u.email AS owner_email,
+                   COALESCE(rv.avg_rating, 0) AS rating,
+                   COALESCE(rv.review_count, 0) AS review_count
             FROM restaurants r
             JOIN users u ON r.owner_id = u.user_id
+            LEFT JOIN (
+                SELECT restaurant_id,
+                       ROUND(AVG(rating), 1) AS avg_rating,
+                       COUNT(*) AS review_count
+                FROM reviews
+                GROUP BY restaurant_id
+            ) rv ON rv.restaurant_id = r.restaurant_id
             WHERE r.status = 'approved'";
 
     $params = [];
@@ -173,11 +182,20 @@ function getRestaurantDetails($restaurantId)
     }
 
     $restaurant = fetchRow(
-        "SELECT r.*, 
-                u.full_name AS owner_name, 
-                u.email AS owner_email
+        "SELECT r.*,
+                u.full_name AS owner_name,
+                u.email AS owner_email,
+                COALESCE(rv.avg_rating, 0) AS rating,
+                COALESCE(rv.review_count, 0) AS review_count
          FROM restaurants r
          JOIN users u ON r.owner_id = u.user_id
+         LEFT JOIN (
+            SELECT restaurant_id,
+                   ROUND(AVG(rating), 1) AS avg_rating,
+                   COUNT(*) AS review_count
+            FROM reviews
+            GROUP BY restaurant_id
+         ) rv ON rv.restaurant_id = r.restaurant_id
          WHERE r.restaurant_id = ?
          LIMIT 1",
         [$restaurantId]
@@ -191,9 +209,18 @@ function getRestaurantDetails($restaurantId)
     $restaurant['images'] = loadRestaurantImages($restaurantId);
 
     $tables = fetchAll(
-        "SELECT *
-         FROM restaurant_tables
-         WHERE restaurant_id = ?
+        "SELECT rt.*,
+                CASE
+                    WHEN EXISTS (
+                        SELECT 1
+                        FROM reservations r
+                        WHERE r.table_id = rt.table_id
+                        AND r.status = 'confirmed'
+                    ) THEN 'occupied'
+                    ELSE rt.status
+                END AS status
+         FROM restaurant_tables rt
+         WHERE rt.restaurant_id = ?
          ORDER BY table_number",
         [$restaurantId]
     );
@@ -234,6 +261,14 @@ function getMyRestaurant()
 
     if (!$restaurant) {
         sendResponse(false, 'No restaurant found');
+        return;
+    }
+
+    if ($restaurant['status'] !== 'approved') {
+        sendResponse(
+            false,
+            'Your restaurant is pending admin approval. You will receive an email once approved.'
+        );
         return;
     }
 
@@ -317,7 +352,7 @@ function getPopularRestaurants()
         $avgRating = (float) ($restaurant['avg_rating'] ?? 0);
         $positiveReviews = (int) ($restaurant['positive_reviews'] ?? 0);
 
-        $score = ($bookingCount * 1) + ($avgRating * 10) + ($positiveReviews * 2);
+        $score = ($bookingCount * 10) + ($avgRating * 2) + $positiveReviews;
 
         $restaurant['score'] = $score;
         $restaurant['images'] = loadRestaurantImages($restaurant['restaurant_id']);
@@ -326,7 +361,8 @@ function getPopularRestaurants()
     }
 
     usort($restaurants, function ($a, $b) {
-        return $b['score'] <=> $a['score'];
+        $bookingComparison = ((int) $b['booking_count']) <=> ((int) $a['booking_count']);
+        return $bookingComparison !== 0 ? $bookingComparison : ($b['score'] <=> $a['score']);
     });
 
     $popular = array_slice($restaurants, 0, 6);
@@ -381,9 +417,6 @@ function approveRestaurant($data)
             return;
         }
 
-        /**
-         * Approve restaurant
-         */
         executeQuery(
             "UPDATE restaurants
              SET status = 'approved'
@@ -391,15 +424,23 @@ function approveRestaurant($data)
             [$restaurantId]
         );
 
-        /**
-         * Verify restaurant owner account also
-         */
+        $userUpdates = ["status = 'active'"];
+
+        if (columnExists('users', 'is_verified')) {
+            $userUpdates[] = 'is_verified = 1';
+        }
+
+        if (columnExists('users', 'otp_code')) {
+            $userUpdates[] = 'otp_code = NULL';
+        }
+
+        if (columnExists('users', 'otp_expiry')) {
+            $userUpdates[] = 'otp_expiry = NULL';
+        }
+
         executeQuery(
             "UPDATE users
-             SET 
-                is_verified = 1,
-                otp_code = NULL,
-                otp_expiry = NULL
+             SET " . implode(', ', $userUpdates) . "
              WHERE user_id = ?",
             [$restaurant['owner_id']]
         );
@@ -426,9 +467,24 @@ function approveRestaurant($data)
             'Restaurant approved successfully and owner account verified'
         );
 
-    } catch (Exception $e) {
+    } catch (\Throwable $e) {
         sendResponse(false, 'Approval failed: ' . $e->getMessage());
     }
+}
+
+function columnExists($tableName, $columnName)
+{
+    $column = fetchRow(
+        "SELECT 1
+         FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = ?
+         AND COLUMN_NAME = ?
+         LIMIT 1",
+        [$tableName, $columnName]
+    );
+
+    return (bool) $column;
 }
 
 /**
@@ -450,7 +506,7 @@ function sendRestaurantApprovalEmail($email, $ownerName, $restaurantName)
          * Replace this with your Gmail App Password.
          * Do not expose real password in public code.
          */
-        $mail->Password = 'veac ecmk vmqw ktpe';
+        $mail->Password = 'veac ecmkvmqw ktpe';
 
         $mail->SMTPSecure = 'tls';
         $mail->Port = 587;
@@ -464,7 +520,7 @@ function sendRestaurantApprovalEmail($email, $ownerName, $restaurantName)
 
         $mail->isHTML(true);
 
-        $mail->Subject = 'Restaurant Approval';
+        $mail->Subject = 'Your DrukDine restaurant has been approved';
 
         $mail->Body = "
             <h2>Your Restaurant Has Been Approved</h2>
@@ -475,12 +531,14 @@ function sendRestaurantApprovalEmail($email, $ownerName, $restaurantName)
             <p>Thank you for choosing DrukDine!</p>
         ";
 
+        $mail->AltBody = "Hello {$ownerName}, your restaurant {$restaurantName} has been approved and is now live on DrukDine.";
+
         $mail->send();
 
         return true;
 
     } catch (Exception $e) {
-        error_log('Mailer Error: ' . $mail->ErrorInfo);
+        error_log('Restaurant approval email failed: ' . $e->getMessage() . ' ' . $mail->ErrorInfo);
         return false;
     }
 }
@@ -568,22 +626,6 @@ function updateRestaurant($data)
         $restaurant['owner_id'] == $_SESSION['user_id']
     ) {
         $authorized = true;
-    } elseif ($_SESSION['role'] === 'staff') {
-        $staffRestaurant = fetchRow(
-            "SELECT restaurant_id
-             FROM restaurant_staff
-             WHERE user_id = ?
-             AND restaurant_id = ?
-             LIMIT 1",
-            [
-                $_SESSION['user_id'],
-                $data['restaurant_id']
-            ]
-        );
-
-        if ($staffRestaurant) {
-            $authorized = true;
-        }
     }
 
     if (!$authorized) {

@@ -4,10 +4,16 @@ import { HashLoader } from 'react-spinners';
 import { authAPI } from '../services/api';
 import { showSuccess, showError } from '../utils/alert';
 
-const OTPVerification = ({ navigateTo, email }) => {
+const OTPVerification = ({ navigateTo, email, initialOtp }) => {
 
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+
+  React.useEffect(() => {
+    if (initialOtp) {
+      setOtp(initialOtp);
+    }
+  }, [initialOtp]);
 
   const handleVerify = async (e) => {
 

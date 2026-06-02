@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { MdEventNote, MdPerson, MdCalendarToday, MdAccessTime, MdTableBar, MdPeople } from 'react-icons/md';
 import { reservationAPI } from '../../services/api';
-import { showSuccess, showError, showConfirm } from '../../utils/alert';
+import { showSuccess, showError, showConfirm, showFilePrompt, showPrompt } from '../../utils/alert';
+import { calculateAdminCommission, formatPrice } from '../../utils/commission';
+import { parseDateToISO } from '../../utils/validation';
 import './RestaurantOwner.css';
 
 const RestaurantReservations = ({ restaurantId }) => {
@@ -12,7 +14,8 @@ const RestaurantReservations = ({ restaurantId }) => {
 
   const loadReservations = useCallback(async () => {
     setLoading(true);
-    const response = await reservationAPI.getRestaurantReservations(restaurantId, filterDate || null);
+    const dateParam = parseDateToISO(filterDate) || null;
+    const response = await reservationAPI.getRestaurantReservations(restaurantId, dateParam);
     if (response.success) {
       setReservations(response.data.reservations);
     }
@@ -34,43 +37,85 @@ const RestaurantReservations = ({ restaurantId }) => {
     });
     if (!confirmed) return;
 
-    const response = await reservationAPI.updateStatus(reservationId, newStatus);
+    let extra = newStatus === 'no_show' ? { ban_days: 7 } : {};
+
+    if (newStatus === 'completed') {
+      const reservationAmount = await showPrompt({
+        title: 'Enter Reservation Amount',
+        text: 'Enter the reservation amount so the platform can take 20% commission.',
+        inputLabel: 'Reservation amount',
+        inputPlaceholder: 'Example: 1500',
+        confirmButtonText: 'Complete Reservation',
+        inputValidator: (value) => {
+          const amount = Number(value);
+          if (!value || Number.isNaN(amount) || amount <= 0) {
+            return 'Please enter a valid reservation amount greater than 0.';
+          }
+          return null;
+        }
+      });
+
+      if (reservationAmount === null) return;
+
+      extra = { ...extra, reservation_amount: Number(reservationAmount) };
+    }
+
+    const response = await reservationAPI.updateStatus(reservationId, newStatus, extra);
     if (response.success) {
-      showSuccess('Reservation status updated successfully!');
-      loadReservations();
+      setReservations((currentReservations) =>
+        currentReservations.map((reservation) =>
+          reservation.reservation_id === reservationId
+            ? { ...reservation, status: newStatus }
+            : reservation
+        )
+      );
+      await loadReservations();
+      let message = 'Reservation status updated successfully!';
+      if (newStatus === 'confirmed') {
+        message += response.data?.email_sent
+          ? ' Confirmation email sent to the customer.'
+          : ' Reservation confirmed, but the confirmation email could not be sent.';
+      }
+      if (newStatus === 'no_show' && response.data?.ban) {
+        message += ` Customer has been banned for ${response.data.ban.ban_days} day${response.data.ban.ban_days !== 1 ? 's' : ''}.`;
+      }
+      if (newStatus === 'completed' && response.data?.commission_amount !== null) {
+        message += ` Platform commission recorded: Nu. ${formatPrice(response.data.commission_amount)}.`;
+      }
+      showSuccess(message);
     } else {
-      showError(response.error || 'Failed to update reservation status');
+      showError(response.message || 'Failed to update reservation status');
     }
   };
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { 
-      year: 'numeric', 
-      month: 'short', 
-      day: 'numeric' 
+    return date.toLocaleDateString('en-GB', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
     });
   };
 
   const formatTime = (timeString) => {
-    if (!timeString) return'N/A';
+    if (!timeString) return 'N/A';
     return timeString.substring(0, 5);
   };
 
   const getStatusBadgeClass = (status) => {
     const statusClasses = {
-      'pending': 'badge-pending',
-      'confirmed': 'badge-confirmed',
-      'completed': 'badge-completed',
-      'cancelled': 'badge-cancelled',
-      'no_show': 'badge-noshow'
+      pending: 'badge-pending',
+      confirmed: 'badge-confirmed',
+      completed: 'badge-completed',
+      cancelled: 'badge-cancelled',
+      no_show: 'badge-noshow'
     };
     return statusClasses[status] || 'badge-default';
   };
 
   const filteredReservations = filterStatus === 'all'
     ? reservations
-    : reservations.filter(r => r.status === filterStatus);
+    : reservations.filter((reservation) => reservation.status === filterStatus);
 
   if (loading) {
     return <div className="owner-loading">Loading reservations...</div>;
@@ -82,14 +127,16 @@ const RestaurantReservations = ({ restaurantId }) => {
         <h1 className="owner-page-title">Reservations</h1>
         <div className="filter-controls">
           <input
-            type="date"
+            type="text"
+            inputMode="numeric"
+            placeholder="dd/mm/yyyy"
             value={filterDate}
-            onChange={(e) => setFilterDate(e.target.value)}
+            onChange={(event) => setFilterDate(event.target.value)}
             className="date-filter"
           />
           <select
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
+            onChange={(event) => setFilterStatus(event.target.value)}
             className="status-filter"
           >
             <option value="all">All Status</option>
@@ -119,16 +166,16 @@ const RestaurantReservations = ({ restaurantId }) => {
                     {reservation.status.replace('_', ' ')}
                   </span>
                 </div>
-                
+
                 {reservation.status === 'pending' && (
                   <div className="quick-actions">
-                    <button 
+                    <button
                       className="btn-confirm"
                       onClick={() => handleStatusUpdate(reservation.reservation_id, 'confirmed')}
                     >
                       Confirm
                     </button>
-                    <button 
+                    <button
                       className="btn-cancel"
                       onClick={() => handleStatusUpdate(reservation.reservation_id, 'cancelled')}
                     >
@@ -139,13 +186,13 @@ const RestaurantReservations = ({ restaurantId }) => {
 
                 {reservation.status === 'confirmed' && (
                   <div className="quick-actions">
-                    <button 
+                    <button
                       className="btn-complete"
                       onClick={() => handleStatusUpdate(reservation.reservation_id, 'completed')}
                     >
                       Mark Complete
                     </button>
-                    <button 
+                    <button
                       className="btn-noshow"
                       onClick={() => handleStatusUpdate(reservation.reservation_id, 'no_show')}
                     >
@@ -203,6 +250,49 @@ const RestaurantReservations = ({ restaurantId }) => {
                   <div className="special-request">
                     <strong>Special Request:</strong>
                     <p>{reservation.special_request}</p>
+                  </div>
+                )}
+
+                {reservation.status === 'completed' && Number(reservation.reservation_fee || 0) > 0 && (
+                  <div className="special-request">
+                    <strong>Commission</strong>
+
+                    <div className="reservation-id-cell">
+                      {reservation.bill_proof_url && (
+                        <a
+                          href={`http://localhost/Restaurant_reservation_system/backend/${reservation.bill_proof_url}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          View uploaded bill
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="fee-cell">
+                      <strong>{formatPrice(typeof reservation.reservation_fee === 'number' ? reservation.reservation_fee : (reservation.reservation_fee || 0))}</strong>
+
+                      {reservation.status === 'completed' && !reservation.fee_sent && (
+                        <button
+                          className="btn-confirm"
+                          onClick={async () => {
+                            const confirmed = await showConfirm({ title: 'Send Reservation Fee', text: 'Are you sure you want to send this reservation fee to the platform?', confirmButtonText: 'Send Fee' });
+                            if (!confirmed) return;
+                            const resp = await reservationAPI.sendFee(reservation.reservation_id);
+                            if (resp.success) {
+                              showSuccess('Reservation fee sent to platform.');
+                              await loadReservations();
+                            } else {
+                              showError(resp.message || 'Failed to send fee');
+                            }
+                          }}
+                        >
+                          Send Fee
+                        </button>
+                      )}
+
+                      {reservation.fee_sent && <span className="text-small">Sent</span>}
+                    </div>
                   </div>
                 )}
               </div>

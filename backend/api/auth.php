@@ -19,6 +19,26 @@ header('Access-Control-Allow-Methods: POST, GET, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 header('Access-Control-Allow-Credentials: true');
 
+const AUTH_SESSION_LIFETIME = 2592000; // 30 days
+
+function startAuthSession()
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+
+    session_set_cookie_params([
+        'lifetime' => AUTH_SESSION_LIFETIME,
+        'path' => '/',
+        'domain' => '',
+        'secure' => false,
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
+
+    session_start();
+}
+
 // OPTIONS REQUEST
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -29,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 // DATABASE
 
 require_once '../config/database.php';
+require_once 'commission_helpers.php';
 
 // PHPMAILER
 
@@ -106,6 +127,15 @@ switch ($method) {
 
 function register($data)
 {
+    if (empty($data['terms_accepted'])) {
+        sendResponse(
+            false,
+            'You must accept the Terms and Conditions to register'
+        );
+
+        return;
+    }
+
     if (
         empty($data['full_name']) ||
         empty($data['email']) ||
@@ -205,10 +235,14 @@ function register($data)
         );
 
         if (!$mailSent) {
-
             sendResponse(
-                false,
-                'OTP email failed'
+                true,
+                'Registration successful. Email delivery is not configured, so use the OTP shown in the response to verify your account.',
+                [
+                    'email' => $data['email'],
+                    'otp' => $otp,
+                    'email_sent' => false
+                ]
             );
 
             return;
@@ -218,7 +252,9 @@ function register($data)
             true,
             'Registration successful. OTP sent to email.',
             [
-                'email' => $data['email']
+                'email' => $data['email'],
+                'otp' => $otp,
+                'email_sent' => true
             ]
         );
 
@@ -308,6 +344,8 @@ function verifyOTP($data)
 
 function login($data)
 {
+    deactivateOverdueCommissionOwners();
+
     if (
         empty($data['email']) ||
         empty($data['password'])
@@ -329,8 +367,7 @@ function login($data)
 
         "SELECT *
          FROM users
-         WHERE email = ?
-         AND status = 'active'",
+         WHERE email = ?",
 
         [
             $email
@@ -347,20 +384,34 @@ function login($data)
         return;
     }
 
-    // CHECK VERIFIED
+    if ($user['status'] !== 'active') {
 
+        if ($user['role'] === 'restaurant_owner' && $user['status'] === 'pending') {
+            sendResponse(
+                false,
+                'Your restaurant account is pending admin approval. You will receive an email once approved.'
+            );
 
-    if ($user['is_verified'] == 0 && $user['role'] == 'restaurant_owner') {
+            return;
+        }
 
         sendResponse(
             false,
-            'Please wait for admin approval'
+            'Your account is not active. Please contact the administrator.'
         );
 
         return;
     }
 
-    if ($user['is_verified'] == 0) {
+    // CHECK VERIFIED
+    // Only enforce email verification for customers when the legacy columns exist.
+    $hasVerificationFlag = array_key_exists('is_verified', $user);
+
+    if (
+        $user['role'] === 'customer' &&
+        $hasVerificationFlag &&
+        (int) $user['is_verified'] === 0
+    ) {
 
         sendResponse(
             false,
@@ -389,7 +440,8 @@ function login($data)
 
     // START SESSION
 
-    session_start();
+    startAuthSession();
+    session_regenerate_id(true);
 
     $_SESSION['user_id'] = $user['user_id'];
 
@@ -423,9 +475,22 @@ function login($data)
 
 function logout()
 {
-    session_start();
+    startAuthSession();
 
+    $_SESSION = [];
     session_destroy();
+
+    $params = session_get_cookie_params();
+
+    setcookie(
+        session_name(),
+        '',
+        time() - 42000,
+        $params['path'],
+        $params['domain'],
+        $params['secure'],
+        $params['httponly']
+    );
 
     sendResponse(
         true,
@@ -439,9 +504,32 @@ function logout()
 
 function checkSession()
 {
-    session_start();
+    startAuthSession();
+    deactivateOverdueCommissionOwners();
 
     if (isset($_SESSION['user_id'])) {
+        $user = fetchRow(
+            "SELECT user_id, full_name, email, role, status
+             FROM users
+             WHERE user_id = ?
+             LIMIT 1",
+            [$_SESSION['user_id']]
+        );
+
+        if (!$user || $user['status'] !== 'active') {
+            session_destroy();
+
+            sendResponse(
+                false,
+                'Session inactive. Please login after your account is approved.'
+            );
+
+            return;
+        }
+
+        $_SESSION['role'] = $user['role'];
+        $_SESSION['email'] = $user['email'];
+        $_SESSION['full_name'] = $user['full_name'];
 
         sendResponse(
 
@@ -451,10 +539,10 @@ function checkSession()
 
             [
                 'user' => [
-                    'user_id' => $_SESSION['user_id'],
-                    'full_name' => $_SESSION['full_name'],
-                    'email' => $_SESSION['email'],
-                    'role' => $_SESSION['role']
+                    'user_id' => $user['user_id'],
+                    'full_name' => $user['full_name'],
+                    'email' => $user['email'],
+                    'role' => $user['role']
                 ]
             ]
         );
@@ -584,8 +672,15 @@ function approvalOfRestaurent($email, $otp)
  * Restaurant Owner Registration
  */
 function registerRestaurant($data) {
+    if (empty($data['terms_accepted'])) {
+        sendResponse(false, 'You must accept the Terms and Conditions to register your restaurant');
+        return;
+    }
+
     if (empty($data['full_name']) || empty($data['email']) || 
-        empty($data['password']) || empty($data['restaurant_name'])) {
+        empty($data['password']) || empty($data['restaurant_name']) ||
+        empty($data['location']) || empty($data['cuisine_type']) ||
+        empty($data['contact_number']) || empty($data['opening_hours'])) {
         sendResponse(false, 'All required fields must be filled');
         return;
     }
@@ -608,7 +703,7 @@ function registerRestaurant($data) {
         // Insert owner
         executeQuery(
             "INSERT INTO users (full_name, email, phone, address, password_hash, role, status) 
-             VALUES (?, ?, ?, ?, ?, 'restaurant_owner', 'active')",
+             VALUES (?, ?, ?, ?, ?, 'restaurant_owner', 'pending')",
             [
                 $data['full_name'],
                 $data['email'],
@@ -641,7 +736,7 @@ function registerRestaurant($data) {
         sendResponse(true, 'Registration submitted! Your restaurant will be reviewed by admin.', [
             'user_id' => $ownerId
         ]);
-    } catch (Exception $e) {
+    } catch (\Throwable $e) {
         $pdo->rollBack();
         error_log("Restaurant registration error: " . $e->getMessage());
         sendResponse(false, 'Registration failed: ' . $e->getMessage());

@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { MdCheckCircle, MdCancel, MdRestaurant, MdLocationOn, MdPhone } from 'react-icons/md';
+import {
+  MdAccessTime,
+  MdCancel,
+  MdCheckCircle,
+  MdDescription,
+  MdLocationOn,
+  MdPerson,
+  MdPhone,
+  MdRestaurant
+} from 'react-icons/md';
 import { restaurantAPI } from '../../services/api';
 import { showSuccess, showError, showConfirm, showPrompt } from '../../utils/alert';
 
@@ -31,10 +40,10 @@ const PendingRestaurants = () => {
 
     const response = await restaurantAPI.approve(restaurantId);
     if (response.success) {
-      showSuccess('Restaurant approved successfully!');
+      showSuccess(response.message || 'Restaurant approved successfully!');
       loadPendingRestaurants();
     } else {
-      showError(response.error || 'Failed to approve restaurant');
+      showError(response.message || 'Failed to approve restaurant');
     }
   };
 
@@ -51,7 +60,7 @@ const PendingRestaurants = () => {
       showSuccess('Restaurant rejected');
       loadPendingRestaurants();
     } else {
-      showError(response.error || 'Failed to reject restaurant');
+      showError(response.message || 'Failed to reject restaurant');
     }
   };
 
@@ -61,7 +70,16 @@ const PendingRestaurants = () => {
 
   return (
     <div className="admin-pending-restaurants">
-      <h1 className="admin-page-title">Pending Restaurant Approvals</h1>
+      <div className="approval-page-header">
+        <div>
+          <span className="approval-eyebrow">Admin Review</span>
+          <h1 className="admin-page-title">Pending Restaurant Approvals</h1>
+        </div>
+        <div className="approval-count">
+          <strong>{restaurants.length}</strong>
+          <span>waiting</span>
+        </div>
+      </div>
 
       {restaurants.length === 0 ? (
         <div className="empty-state">
@@ -72,11 +90,16 @@ const PendingRestaurants = () => {
       ) : (
         <div className="restaurants-list">
           {restaurants.map((restaurant) => (
-            <div key={restaurant.restaurant_id} className="restaurant-item">
-              <div className="restaurant-header">
-                <div>
-                  <h3>{restaurant.name}</h3>
-                  <p className="cuisine-type">{restaurant.cuisine_type}</p>
+            <div key={restaurant.restaurant_id} className="approval-card">
+              <div className="approval-card-top">
+                <div className="approval-identity">
+                  <div className="approval-avatar">
+                    <MdRestaurant />
+                  </div>
+                  <div>
+                    <h3>{restaurant.name}</h3>
+                    <p className="cuisine-type">{restaurant.cuisine_type}</p>
+                  </div>
                 </div>
                 <div className="action-buttons">
                   <button
@@ -94,21 +117,36 @@ const PendingRestaurants = () => {
                 </div>
               </div>
 
-              <div className="restaurant-info">
-                <div className="info-item">
+              <div className="approval-meta-grid">
+                <div className="approval-meta-item">
                   <MdLocationOn />
-                  <span>{restaurant.location}</span>
+                  <div>
+                    <span>Location</span>
+                    <strong>{restaurant.location}</strong>
+                  </div>
                 </div>
-                <div className="info-item">
+                <div className="approval-meta-item">
                   <MdPhone />
-                  <span>{restaurant.contact_number}</span>
+                  <div>
+                    <span>Restaurant Contact</span>
+                    <strong>{restaurant.contact_number}</strong>
+                  </div>
                 </div>
               </div>
 
-              <div className="restaurant-details">
-                <p><strong>Opening Hours:</strong> {restaurant.opening_hours}</p>
-                <p><strong>Description:</strong> {restaurant.description}</p>
-                <p><strong>Owner:</strong> {restaurant.owner_name} ({restaurant.owner_email})</p>
+              <div className="approval-details">
+                <div className="approval-detail-row">
+                  <MdAccessTime />
+                  <p><strong>Opening Hours</strong><span>{restaurant.opening_hours}</span></p>
+                </div>
+                <div className="approval-detail-row">
+                  <MdDescription />
+                  <p><strong>Description</strong><span>{restaurant.description}</span></p>
+                </div>
+                <div className="approval-detail-row">
+                  <MdPerson />
+                  <p><strong>Owner</strong><span>{restaurant.owner_name} ({restaurant.owner_email})</span></p>
+                </div>
               </div>
             </div>
           ))}

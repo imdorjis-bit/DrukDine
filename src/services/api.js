@@ -17,8 +17,20 @@ async function apiCall(endpoint, method = 'GET', body = null) {
 
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, options);
-    const data = await response.json();
-    return data;
+    const text = await response.text();
+    try {
+      const data = text ? JSON.parse(text) : null;
+      if (!response.ok) {
+        return data || { success: false, message: `HTTP ${response.status}` };
+      }
+      return data;
+    } catch (e) {
+      // Response was not JSON
+      if (!response.ok) {
+        return { success: false, message: `HTTP ${response.status}: ${text}` };
+      }
+      return { success: true, data: text };
+    }
   } catch (error) {
     console.error('API Error:', error);
     return { success: false, message: 'Network error occurred' };
@@ -75,6 +87,9 @@ export const reservationAPI = {
   checkAvailability: (data) => apiCall('/reservations.php?action=check-availability', 'POST', data),
   create: (data) => apiCall('/reservations.php', 'POST', data),
   getMyReservations: () => apiCall('/reservations.php?action=my-reservations', 'GET'),
+  scanCode: (qrCode) => apiCall('/reservations.php?action=scan-code', 'POST', { qr_code: qrCode }),
+  checkoutCode: (qrCode, reservationAmount) => apiCall('/reservations.php?action=checkout-code', 'POST', { qr_code: qrCode, reservation_amount: reservationAmount }),
+  sendFee: (reservationId) => apiCall('/reservations.php?action=send-fee', 'POST', { reservation_id: reservationId }),
   getRestaurantReservations: (restaurantId, date) => {
     let url = `/reservations.php?action=restaurant-reservations&restaurant_id=${restaurantId}`;
     if (date) {
@@ -83,8 +98,35 @@ export const reservationAPI = {
     return apiCall(url, 'GET');
   },
   getAllReservations: () => apiCall('/reservations.php?action=all', 'GET'),
-  updateStatus: (reservationId, status) => apiCall('/reservations.php', 'PUT', { reservation_id: reservationId, status }),
+  updateStatus: (reservationId, status, extra = {}) => apiCall('/reservations.php', 'PUT', { reservation_id: reservationId, status, ...extra }),
   cancel: (reservationId) => apiCall(`/reservations.php?id=${reservationId}`, 'DELETE'),
+  uploadBillProof: (reservationId, file) => {
+    const formData = new FormData();
+    formData.append('reservation_id', reservationId);
+    formData.append('bill_proof', file);
+
+    return fetch(`${API_BASE_URL}/upload_bill_proof.php`, {
+      method: 'POST',
+      body: formData,
+      credentials: 'include',
+    }).then(async (response) => {
+      try {
+        return await response.json();
+      } catch (error) {
+        return { success: false, message: 'Bill proof upload failed' };
+      }
+    });
+  },
+};
+
+export const commissionAPI = {
+  summary: () => apiCall('/commissions.php?action=summary', 'GET'),
+  markPaid: (paymentId, notes = '') => apiCall('/commissions.php?action=mark-paid', 'POST', { payment_id: paymentId, notes }),
+};
+
+export const reviewAPI = {
+  create: (data) => apiCall('/reviews.php', 'POST', data),
+  list: (restaurantId) => apiCall(`/reviews.php?restaurant_id=${restaurantId}`, 'GET'),
 };
 
 // Table APIs
@@ -114,9 +156,28 @@ export const userAPI = {
   delete: (userId) => apiCall(`/users.php?id=${userId}`, 'DELETE'),
 };
 
-// Staff APIs (Restaurant Owner only)
-export const staffAPI = {
-  getStaff: (restaurantId) => apiCall(`/staff.php?action=list&restaurant_id=${restaurantId}`, 'GET'),
-  createStaff: (data) => apiCall('/staff.php?action=create', 'POST', data),
-  deleteStaff: (staffId) => apiCall(`/staff.php?action=delete&id=${staffId}`, 'DELETE'),
+// Payments removed: paymentAPI has been removed as the application no longer handles transactions.
+
+// Menu APIs (Restaurant Owner only)
+export const menuAPI = {
+  list: (restaurantId) => {
+    const url = restaurantId ? `/menu.php?action=list&restaurant_id=${restaurantId}` : '/menu.php?action=list';
+    return apiCall(url, 'GET');
+  },
+  add: (data) => apiCall('/menu.php', 'POST', data),
+  update: (data) => apiCall('/menu.php', 'PUT', data),
+  delete: (itemId) => apiCall(`/menu.php?id=${itemId}`, 'DELETE'),
+  // Menu image upload (separate from restaurant gallery)
+  uploadImage: (formData) => fetch(`${API_BASE_URL}/upload_menu_image.php`, {
+    method: 'POST',
+    body: formData,
+    credentials: 'include',
+  }).then(async (response) => {
+    try {
+      return await response.json();
+    } catch (error) {
+      return { success: false, message: 'Upload failed' };
+    }
+  }),
 };
+

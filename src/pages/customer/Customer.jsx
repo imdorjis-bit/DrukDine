@@ -1,20 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { authAPI } from '../../services/api';
+import { clearCachedAuthUser, setCachedAuthUser } from '../../utils/authStorage';
+import { showConfirm } from '../../utils/alert';
 import BrowseRestaurants from './BrowseRestaurants';
 import RestaurantDetails from './RestaurantDetails';
-import MakeReservation from './MakeReservation';
 import MyReservations from './MyReservations';
 import './Customer.css';
 
 const Customer = ({ onBack, navigateTo }) => {
-  const [currentView, setCurrentView] = useState('browse');
+  const [currentView, setCurrentView] = useState(
+    () => localStorage.getItem('drukdine_customer_view') || 'browse'
+  );
   const [selectedRestaurant, setSelectedRestaurant] = useState(null);
+  const [openReservationModal, setOpenReservationModal] = useState(false);
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
 
   const checkAuth = async () => {
     const response = await authAPI.checkSession();
     if (response.success && response.data.user?.role === 'customer') {
+      setCachedAuthUser(response.data.user);
       setUser(response.data.user);
     } else {
       setUser(null);
@@ -35,12 +40,17 @@ const Customer = ({ onBack, navigateTo }) => {
       if (pending) {
         try {
           const restaurant = JSON.parse(pending);
+          const pendingMode = sessionStorage.getItem('pendingReservationMode');
           setSelectedRestaurant(restaurant);
-          setCurrentView('reservation');
+          setOpenReservationModal(pendingMode === 'modal' || pendingMode === 'reserve');
+          localStorage.setItem('drukdine_selected_restaurant', JSON.stringify(restaurant));
+          localStorage.setItem('drukdine_customer_view', 'details');
+          setCurrentView('details');
         } catch (error) {
           // ignore malformed pending reservation
         }
         sessionStorage.removeItem('pendingReservation');
+        sessionStorage.removeItem('pendingReservationMode');
       }
     }
   }, [authChecked, user]);
@@ -53,13 +63,27 @@ const Customer = ({ onBack, navigateTo }) => {
       try {
         const restaurant = JSON.parse(preview);
         setSelectedRestaurant(restaurant);
+        localStorage.setItem('drukdine_selected_restaurant', JSON.stringify(restaurant));
+        localStorage.setItem('drukdine_customer_view', 'details');
         setCurrentView('details');
       } catch (error) {
         // ignore malformed preview data
       }
       sessionStorage.removeItem('previewRestaurant');
+      return;
     }
-  }, [authChecked]);
+
+    const savedRestaurant = localStorage.getItem('drukdine_selected_restaurant');
+    if (currentView === 'details' && savedRestaurant) {
+      try {
+        setSelectedRestaurant(JSON.parse(savedRestaurant));
+      } catch (error) {
+        localStorage.removeItem('drukdine_selected_restaurant');
+        localStorage.setItem('drukdine_customer_view', 'browse');
+        setCurrentView('browse');
+      }
+    }
+  }, [authChecked, currentView]);
 
   const handleSelectRestaurant = (restaurant) => {
     // Ensure we have a valid restaurant ID structure
@@ -69,6 +93,12 @@ const Customer = ({ onBack, navigateTo }) => {
     };
 
     setSelectedRestaurant(normalizedRestaurant);
+    setOpenReservationModal(false);
+    localStorage.setItem(
+      'drukdine_selected_restaurant',
+      JSON.stringify(normalizedRestaurant)
+    );
+    localStorage.setItem('drukdine_customer_view', 'details');
     setCurrentView('details');
   };
 
@@ -76,25 +106,48 @@ const Customer = ({ onBack, navigateTo }) => {
     if (!user) {
       // remember which restaurant the user wanted to reserve and prompt login
       sessionStorage.setItem('pendingReservation', JSON.stringify(restaurant));
+      sessionStorage.setItem('pendingReservationMode', 'modal');
       navigateTo('login');
-      return;
+      return false;
     }
 
-    setSelectedRestaurant(restaurant);
-    setCurrentView('reservation');
+    return true;
   };
 
   const handleReservationSuccess = () => {
+    setOpenReservationModal(false);
+    localStorage.setItem('drukdine_customer_view', 'myreservations');
     setCurrentView('myreservations');
   };
 
   const handleBackToBrowse = () => {
     setSelectedRestaurant(null);
+    setOpenReservationModal(false);
+    localStorage.removeItem('drukdine_selected_restaurant');
+    localStorage.setItem('drukdine_customer_view', 'browse');
     setCurrentView('browse');
   };
 
   const handleBackToDetails = () => {
+    setOpenReservationModal(false);
     setCurrentView('details');
+  };
+
+  const handleLogout = async () => {
+    const confirmed = await showConfirm({
+      title: 'Logout',
+      text: 'Are you sure you want to logout?',
+      confirmButtonText: 'Logout'
+    });
+    if (!confirmed) return;
+
+    await authAPI.logout();
+    clearCachedAuthUser();
+    localStorage.removeItem('drukdine_customer_view');
+    localStorage.removeItem('drukdine_selected_restaurant');
+    setUser(null);
+    setCurrentView('browse');
+    navigateTo('home');
   };
 
   if (!authChecked) {
@@ -123,6 +176,7 @@ const Customer = ({ onBack, navigateTo }) => {
             className={currentView === 'myreservations' ? 'active' : ''}
             onClick={() => {
               if (isLoggedIn) {
+                localStorage.setItem('drukdine_customer_view', 'myreservations');
                 setCurrentView('myreservations');
               } else {
                 navigateTo('login');
@@ -132,7 +186,7 @@ const Customer = ({ onBack, navigateTo }) => {
             My Reservations
           </button>
           {isLoggedIn ? (
-            <button onClick={() => navigateTo('home')}>Logout</button>
+            <button onClick={handleLogout}>Logout</button>
           ) : (
             <>
               <button onClick={() => navigateTo('login')}>Login</button>
@@ -151,13 +205,8 @@ const Customer = ({ onBack, navigateTo }) => {
           <RestaurantDetails 
             restaurant={selectedRestaurant}
             onMakeReservation={handleMakeReservation}
-          />
-        )}
-
-        {currentView === 'reservation' && selectedRestaurant && (
-          <MakeReservation 
-            restaurant={selectedRestaurant}
-            onSuccess={handleReservationSuccess}
+            onReservationSuccess={handleReservationSuccess}
+            initialOpenReservation={openReservationModal}
           />
         )}
 

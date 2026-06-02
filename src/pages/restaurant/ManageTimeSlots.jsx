@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { MdSchedule, MdAdd, MdEdit, MdDelete } from 'react-icons/md';
+import { MdSchedule, MdAdd, MdEdit, MdDelete, MdClose } from 'react-icons/md';
 import { timeslotAPI } from '../../services/api';
 import { showSuccess, showError, showConfirm } from '../../utils/alert';
 import './RestaurantOwner.css';
 
-const ManageTimeSlots = ({ restaurantId, userRole }) => {
+const ManageTimeSlots = ({ restaurantId }) => {
   const [timeslots, setTimeslots] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -15,7 +15,7 @@ const ManageTimeSlots = ({ restaurantId, userRole }) => {
     status: 'active'
   });
   
-  const isReadOnly = userRole === 'staff';
+  const isReadOnly = false;
 
   const loadTimeSlots = useCallback(async () => {
     setLoading(true);
@@ -131,7 +131,7 @@ const ManageTimeSlots = ({ restaurantId, userRole }) => {
             className="btn-add" 
             onClick={() => setShowForm(!showForm)}
           >
-            <MdAdd />
+            {showForm ? <MdClose /> : <MdAdd />}
             {showForm ? 'Cancel' : 'Add Time Slot'}
           </button>
         )}
@@ -140,9 +140,12 @@ const ManageTimeSlots = ({ restaurantId, userRole }) => {
       {!isReadOnly && showForm && (
         <div className="form-container">
           <form onSubmit={handleSubmit} className="timeslot-form">
-            <h3>{editingSlot ? 'Edit Time Slot' : 'Add New Time Slot'}</h3>
+            <h3 className="timeslot-form-title">
+              <MdSchedule />
+              {editingSlot ? 'Edit Time Slot' : 'Add New Time Slot'}
+            </h3>
             
-            <div className="form-row">
+            <div className="form-row timeslot-form-grid">
               <div className="form-group">
                 <label>Start Time *</label>
                 <input
@@ -210,7 +213,7 @@ const ManageTimeSlots = ({ restaurantId, userRole }) => {
                 </div>
 
                 {!isReadOnly && (
-                  <div className="timeslot-actions">
+                  <div className="timeslot-actions beautified-actions">
                     <button 
                       className="btn-edit" 
                       onClick={() => handleEdit(slot)}

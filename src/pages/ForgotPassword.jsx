@@ -1,11 +1,25 @@
 import React from 'react';
 import { IoRestaurant } from 'react-icons/io5';
 import { MdEmail } from 'react-icons/md';
+import Swal from 'sweetalert2';
+import { isValidEmail, trimValue } from '../utils/validation';
 
 const ForgotPassword = ({ navigateTo }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
-    console.log('Password reset submitted');
+
+    const email = trimValue(e.currentTarget.elements.email.value);
+
+    if (!isValidEmail(email)) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Invalid Email',
+        text: 'Please enter a valid email address.'
+      });
+      return;
+    }
+
+    console.log('Password reset submitted', email);
   };
 
   return (
@@ -25,6 +39,7 @@ const ForgotPassword = ({ navigateTo }) => {
           <div className="form-group">
             <input 
               type="email" 
+              name="email"
               placeholder="Email Address" 
               className="form-input"
               required

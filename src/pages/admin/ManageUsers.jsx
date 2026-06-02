@@ -53,7 +53,6 @@ const ManageUsers = () => {
     const roleClasses = {
       'admin': 'badge-admin',
       'restaurant_owner': 'badge-owner',
-      'staff': 'badge-staff',
       'customer': 'badge-customer'
     };
     return roleClasses[role] || 'badge-default';
@@ -80,7 +79,6 @@ const ManageUsers = () => {
             <option value="all">All Roles</option>
             <option value="customer">Customers</option>
             <option value="restaurant_owner">Restaurant Owners</option>
-            <option value="staff">Staff</option>
             <option value="admin">Admins</option>
           </select>
         </div>

@@ -3,7 +3,9 @@ import { IoRestaurant } from 'react-icons/io5';
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
 import { HashLoader } from 'react-spinners';
 import { authAPI } from '../services/api';
+import { setCachedAuthUser } from '../utils/authStorage';
 import Swal from 'sweetalert2';
+import { isValidEmail, trimValue } from '../utils/validation';
 import '../App.css';
 
 const Login = ({ navigateTo }) => {
@@ -32,7 +34,9 @@ const Login = ({ navigateTo }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.email || !formData.password) {
+    const email = trimValue(formData.email);
+
+    if (!email || !formData.password) {
       Swal.fire({
         icon: 'warning',
         title: 'Missing Fields',
@@ -41,11 +45,20 @@ const Login = ({ navigateTo }) => {
       return;
     }
 
+    if (!isValidEmail(email)) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Invalid Email',
+        text: 'Please enter a valid email address.'
+      });
+      return;
+    }
+
     setLoading(true);
 
     try {
       const response = await authAPI.login(
-        formData.email,
+        email,
         formData.password
       );
 
@@ -58,6 +71,8 @@ const Login = ({ navigateTo }) => {
       if (response.success) {
         const user = response.data.user;
 
+        setCachedAuthUser(user);
+
         await Swal.fire({
           icon: 'success',
           title: 'Login Successful',
@@ -68,10 +83,7 @@ const Login = ({ navigateTo }) => {
 
         if (user.role === 'admin') {
           navigateTo('admin');
-        } else if (
-          user.role === 'restaurant_owner' ||
-          user.role === 'staff'
-        ) {
+        } else if (user.role === 'restaurant_owner') {
           navigateTo('restaurant-owner');
         } else if (user.role === 'customer') {
           navigateTo('customer');

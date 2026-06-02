@@ -1,32 +1,44 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   MdSearch,
   MdLocationOn,
   MdRestaurant,
   MdStar,
-  MdAccessTime,
-  MdArrowForward,
-  MdRefresh
+  MdInfo,
+  MdCalendarToday,
 } from 'react-icons/md';
 import { restaurantAPI } from '../../services/api';
+import './BrowseRestaurants.css';
 
-const BrowseRestaurants = ({ onSelectRestaurant }) => {
+const BrowseRestaurants = ({ navigateTo, onSelectRestaurant }) => {
   const [restaurants, setRestaurants] = useState([]);
+  const [filteredRestaurants, setFilteredRestaurants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [locationFilter, setLocationFilter] = useState('');
-  const [error, setError] = useState('');
+  const [selectedCuisine, setSelectedCuisine] = useState('all');
+  const [selectedLocation, setSelectedLocation] = useState('all');
+  const [sortBy, setSortBy] = useState('relevance');
 
-  const BASE_IMAGE_URL =
-    'http://localhost/Restaurant_reservation_system/backend/';
+  const cuisines = [
+    'All',
+    ...Array.from(
+      new Set(
+        restaurants
+          .flatMap((restaurant) => (restaurant.cuisine_type || '').split(','))
+          .map((cuisine) => cuisine.trim())
+          .filter(Boolean)
+      )
+    ).sort((a, b) => a.localeCompare(b)),
+  ];
 
-  const dzongkhags = [
+  const locations = [
+    'All Locations',
     'Bumthang',
-    'Chukha',
+    'Chhukha',
     'Dagana',
     'Gasa',
     'Haa',
-    'Lhuntse',
+    'Lhuentse',
     'Mongar',
     'Paro',
     'Pemagatshel',
@@ -43,251 +55,276 @@ const BrowseRestaurants = ({ onSelectRestaurant }) => {
     'Zhemgang',
   ];
 
-  const loadRestaurants = useCallback(async () => {
-    setLoading(true);
-    setError('');
-
-    try {
-      const response = await restaurantAPI.list(locationFilter || null);
-
-      if (response.success) {
-        setRestaurants(response.data?.restaurants || []);
-      } else {
-        setRestaurants([]);
-        setError(response.message || response.error || 'Failed to load restaurants');
-      }
-    } catch (err) {
-      console.error('Load restaurants error:', err);
-      setRestaurants([]);
-      setError('Something went wrong while loading restaurants.');
-    } finally {
-      setLoading(false);
-    }
-  }, [locationFilter]);
-
+  // Load restaurants on mount
   useEffect(() => {
+    const loadRestaurants = async () => {
+      try {
+        setLoading(true);
+        const response = await restaurantAPI.list();
+        if (response.success) {
+          // API returns { restaurants: [...] } structure
+          const data = response.data?.restaurants || response.data || [];
+          setRestaurants(data);
+          setFilteredRestaurants(data);
+        }
+      } catch (error) {
+        console.error('Failed to load restaurants:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
     loadRestaurants();
-  }, [loadRestaurants]);
+  }, []);
 
-  const getRestaurantImage = (restaurant) => {
-    let imagePath = '';
+  // Apply filters
+  useEffect(() => {
+    let results = [...restaurants];
 
-    if (restaurant.images && restaurant.images.length > 0) {
-      imagePath = restaurant.images[0].image_url;
-    } else if (restaurant.main_image_url) {
-      imagePath = restaurant.main_image_url;
-    } else if (restaurant.image_url) {
-      imagePath = restaurant.image_url;
+    // Search filter
+    if (searchTerm.trim()) {
+      const term = searchTerm.trim().toLowerCase();
+      results = results.filter((restaurant) => {
+        const searchableText = [
+          restaurant.name,
+          restaurant.location,
+          restaurant.cuisine_type,
+          restaurant.description,
+          restaurant.contact_number,
+          restaurant.opening_hours,
+          restaurant.owner_name,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+
+        return searchableText.includes(term);
+      });
     }
 
-    if (!imagePath) {
-      return null;
+    // Cuisine filter
+    if (selectedCuisine !== 'all') {
+      results = results.filter((r) => {
+        const cuisines = (r.cuisine_type || '').split(',').map((c) => c.trim());
+        return cuisines.some(
+          (c) => c.toLowerCase() === selectedCuisine.toLowerCase()
+        );
+      });
     }
 
-    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
-      return imagePath;
+    // Location filter
+    if (selectedLocation !== 'all') {
+      results = results.filter(
+        (r) => {
+          const restaurantLocation = (r.location || '').toLowerCase();
+          const selected = selectedLocation.toLowerCase();
+          const aliases = selected === 'chhukha' ? ['chhukha', 'chukha'] : [selected];
+          return aliases.includes(restaurantLocation);
+        }
+      );
     }
 
-    return `${BASE_IMAGE_URL}${imagePath}`;
-  };
-
-  const filteredRestaurants = restaurants.filter((restaurant) => {
-    const term = searchTerm.trim().toLowerCase();
-
-    if (!term) {
-      return true;
+    // Sorting
+    if (sortBy === 'rating') {
+      results.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+    } else if (sortBy === 'name') {
+      results.sort((a, b) => a.name.localeCompare(b.name));
     }
 
-    const name = (restaurant.name || '').toLowerCase();
-    const cuisine = (restaurant.cuisine_type || '').toLowerCase();
-    const location = (restaurant.location || '').toLowerCase();
-    const description = (restaurant.description || '').toLowerCase();
+    setFilteredRestaurants(results);
+  }, [restaurants, searchTerm, selectedCuisine, selectedLocation, sortBy]);
 
-    return (
-      name.includes(term) ||
-      cuisine.includes(term) ||
-      location.includes(term) ||
-      description.includes(term)
-    );
-  });
+  const hasActiveFilters =
+    searchTerm.trim() || selectedCuisine !== 'all' || selectedLocation !== 'all' || sortBy !== 'relevance';
 
   const clearFilters = () => {
     setSearchTerm('');
-    setLocationFilter('');
+    setSelectedCuisine('all');
+    setSelectedLocation('all');
+    setSortBy('relevance');
+  };
+
+  const emptyMessage = selectedLocation !== 'all'
+    ? `No restaurants found in ${selectedLocation}. Try another dzongkhag or clear filters.`
+    : searchTerm.trim()
+      ? `No restaurants match "${searchTerm.trim()}". Try a different keyword.`
+      : 'No restaurants are available right now.';
+
+  const handleViewDetails = (restaurant) => {
+    if (onSelectRestaurant) {
+      onSelectRestaurant(restaurant);
+    } else if (navigateTo) {
+      navigateTo('details', { restaurantId: restaurant.restaurant_id });
+    }
+  };
+
+  const getImageUrl = (imageUrl) => {
+    if (!imageUrl) return null;
+    if (imageUrl.startsWith('http')) return imageUrl;
+    return `http://localhost/Restaurant_reservation_system/backend/${imageUrl}`;
+  };
+
+  const getRestaurantImageUrl = (restaurant) => {
+    const images = Array.isArray(restaurant.images) ? restaurant.images : [];
+    const mainImage = images.find((image) => (
+      image.image_type === 'main' ||
+      image.is_main === true ||
+      image.is_main === 1 ||
+      image.is_main === '1'
+    ));
+    const firstImage = images.find((image) => image.image_url);
+    const imagePath =
+      mainImage?.image_url ||
+      firstImage?.image_url ||
+      restaurant.featured_image ||
+      restaurant.main_image_url ||
+      restaurant.image_url;
+
+    return getImageUrl(imagePath);
   };
 
   if (loading) {
     return (
-      <div className="customer-loading">
-        <MdRestaurant />
-        <span>Loading restaurants...</span>
+      <div className="browse-loading">
+        <div className="browse-spinner">
+          <MdRestaurant />
+          <p>Loading restaurants...</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="browse-restaurants">
-      <div className="browse-hero">
-        <div>
-          <span className="hero-eyebrow">Restaurant Booking</span>
-          <h1>Discover Restaurants</h1>
-          <p>Find and book the perfect dining experience near you.</p>
-        </div>
+    <div className="browse-restaurants-page">
+      <div className="browse-search-top">
+        <div className="search-bar">
+          <MdSearch className="search-icon" />
+          <input
+            type="text"
+            placeholder="Search restaurants, cuisines, locations..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="search-input"
+          />
 
-        <div className="hero-stats">
-          <strong>{restaurants.length}</strong>
-          <span>Restaurants</span>
+          <div className="search-location">
+            <MdLocationOn />
+            <select
+              value={selectedLocation}
+              onChange={(e) => setSelectedLocation(e.target.value)}
+              className="filter-select"
+            >
+              {locations.map((loc) => (
+                <option key={loc} value={loc === 'All Locations' ? 'all' : loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
-      <div className="search-filters enhanced-search-filters">
-        <div className="search-box enhanced-search-box">
-          <MdSearch />
-          <input
-            type="text"
-            placeholder="Search by restaurant, cuisine, location..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
 
-        <select
-          value={locationFilter}
-          onChange={(e) => setLocationFilter(e.target.value)}
-          className="location-filter enhanced-location-filter"
-        >
-          <option value="">All Locations</option>
-          {dzongkhags.map((location) => (
-            <option key={location} value={location}>
-              {location}
-            </option>
-          ))}
-        </select>
+      {/* Back button removed for this view */}
 
-        {(searchTerm || locationFilter) && (
-          <button className="btn-clear-filter" onClick={clearFilters}>
-            Clear
+      {/* Cuisine Pills */}
+      <div className="cuisine-pills">
+        {cuisines.map((cuisine) => (
+          <button
+            key={cuisine}
+            className={`cuisine-pill ${
+              (selectedCuisine === cuisine.toLowerCase() ||
+                (cuisine === 'All' && selectedCuisine === 'all'))
+                ? 'active'
+                : ''
+            }`}
+            onClick={() =>
+              setSelectedCuisine(cuisine === 'All' ? 'all' : cuisine.toLowerCase())
+            }
+          >
+            {cuisine}
           </button>
+        ))}
+      </div>
+
+      {/* Restaurant Cards */}
+      <div className="restaurants-grid">
+        {filteredRestaurants.length === 0 ? (
+          <div className="no-results">
+            <MdRestaurant className="no-results-icon" />
+            <h3>No restaurants found</h3>
+            <p>{emptyMessage}</p>
+            {hasActiveFilters && (
+              <button type="button" className="btn-clear-search" onClick={clearFilters}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        ) : (
+          filteredRestaurants.map((restaurant) => (
+            <div key={restaurant.restaurant_id} className="restaurant-card">
+              <div className="card-image-wrapper">
+                {getRestaurantImageUrl(restaurant) ? (
+                  <img
+                    src={getRestaurantImageUrl(restaurant)}
+                    alt={restaurant.name}
+                    className="card-image"
+                  />
+                ) : (
+                  <div className="card-image-placeholder">
+                    <MdRestaurant />
+                  </div>
+                )}
+
+                {/* image overlay removed */}
+              </div>
+
+              <div className="card-content">
+                <div className="card-header">
+                  <h3>{restaurant.name}</h3>
+                  <div className="rating">
+                    <MdStar className="star-icon" />
+                    <span>
+                      {(Number(restaurant.rating) || 0).toFixed(1)} ({restaurant.review_count || 0}{' '}
+                      reviews)
+                    </span>
+                  </div>
+                </div>
+
+                <div className="card-info">
+                  {restaurant.location && (
+                    <div className="info-item">
+                      <MdLocationOn />
+                      <span>{restaurant.location}</span>
+                    </div>
+                  )}
+
+                  <div className="info-item">
+                    <MdCalendarToday />
+                    <span>
+                      {restaurant.opening_hours || '9:00 AM'} -{' '}
+                      {restaurant.closing_hours || '10:00 PM'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="card-actions">
+                  <button
+                    className="btn-details full-width"
+                    onClick={() => handleViewDetails(restaurant)}
+                  >
+                    <MdInfo />
+                    View Details
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))
         )}
       </div>
 
-      {error && (
-        <div className="restaurant-error-box">
-          <p>{error}</p>
-          <button onClick={loadRestaurants}>
-            <MdRefresh /> Retry
-          </button>
-        </div>
-      )}
-
-      {filteredRestaurants.length === 0 && !error ? (
-        <div className="empty-state restaurant-empty-state">
-          <MdRestaurant />
-          <h3>No Restaurants Found</h3>
-          <p>Try adjusting your search keyword or location filter.</p>
-          {(searchTerm || locationFilter) && (
-            <button className="btn-clear-filter" onClick={clearFilters}>
-              Clear Filters
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="restaurants-grid enhanced-restaurants-grid">
-          {filteredRestaurants.map((restaurant) => {
-            const imageUrl = getRestaurantImage(restaurant);
-
-            return (
-              <div
-                key={restaurant.restaurant_id}
-                className="restaurant-card enhanced-restaurant-card"
-                onClick={() => onSelectRestaurant(restaurant)}
-              >
-                <div className="restaurant-image-wrapper">
-                  {imageUrl ? (
-                    <img
-                      src={imageUrl}
-                      alt={restaurant.name || 'Restaurant'}
-                      className="restaurant-card-image"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-
-                        const fallback =
-                          e.currentTarget.parentElement?.querySelector(
-                            '.restaurant-image-fallback'
-                          );
-
-                        if (fallback) {
-                          fallback.style.display = 'flex';
-                        }
-                      }}
-                    />
-                  ) : null}
-
-                  <div
-                    className="restaurant-image-fallback"
-                    style={{ display: imageUrl ? 'none' : 'flex' }}
-                  >
-                    <MdRestaurant />
-                  </div>
-
-                  <div className="card-badge">
-                    {restaurant.cuisine_type || 'Restaurant'}
-                  </div>
-                </div>
-
-                <div className="card-content enhanced-card-content">
-                  <div className="restaurant-title-row">
-                    <h3>{restaurant.name || 'Unnamed Restaurant'}</h3>
-                    <div className="rating-pill">
-                      <MdStar />
-                      <span>4.5</span>
-                    </div>
-                  </div>
-
-                  <div className="restaurant-info enhanced-restaurant-info">
-                    <div className="info-item">
-                      <MdLocationOn />
-                      <span>{restaurant.location || 'Location not added'}</span>
-                    </div>
-
-                    <div className="info-item">
-                      <MdAccessTime />
-                      <span>{restaurant.opening_hours || 'Hours not added'}</span>
-                    </div>
-                  </div>
-
-                  <p className="description enhanced-description">
-                    {restaurant.description && restaurant.description.trim() !== ''
-                      ? restaurant.description
-                      : 'No description available for this restaurant.'}
-                  </p>
-
-                  <div className="card-footer enhanced-card-footer">
-                    <span className="review-text">
-                      <MdStar /> 120 reviews
-                    </span>
-
-                    <button
-                      className="btn-view-details"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectRestaurant(restaurant);
-                      }}
-                    >
-                      View Details <MdArrowForward />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="results-count enhanced-results-count">
-        Showing <strong>{filteredRestaurants.length}</strong> of{' '}
-        <strong>{restaurants.length}</strong>{' '}
-        restaurant{restaurants.length !== 1 ? 's' : ''}
+      {/* Results Header (moved below grid) */}
+      <div className="results-header">
+        <span>Showing {filteredRestaurants.length} of {restaurants.length} restaurants</span>
       </div>
     </div>
   );

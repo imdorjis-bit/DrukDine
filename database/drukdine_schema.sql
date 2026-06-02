@@ -8,7 +8,7 @@ USE drukdine_db;
 
 -- ==========================================
 -- Users Table
--- Stores all users: customers, restaurant owners, staff, and admins
+-- Stores all users: customers, restaurant owners, and admins
 -- ==========================================
 CREATE TABLE users (
     user_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -17,7 +17,7 @@ CREATE TABLE users (
     phone VARCHAR(20) NOT NULL,
     address VARCHAR(255),
     password_hash VARCHAR(255) NOT NULL,
-    role ENUM('customer', 'restaurant_owner', 'staff', 'admin') NOT NULL DEFAULT 'customer',
+    role ENUM('customer', 'restaurant_owner', 'admin') NOT NULL DEFAULT 'customer',
     status ENUM('active', 'inactive', 'pending') NOT NULL DEFAULT 'active',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -37,6 +37,7 @@ CREATE TABLE restaurants (
     opening_hours VARCHAR(100) NOT NULL,
     description TEXT,
     image_url VARCHAR(255),
+    reservation_fee DECIMAL(10,2) NOT NULL DEFAULT 100.00,
     status ENUM('pending', 'approved', 'rejected', 'suspended') NOT NULL DEFAULT 'pending',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -50,20 +51,6 @@ CREATE TABLE restaurant_images (
     is_main TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id) ON DELETE CASCADE
-);
-
--- ==========================================
--- Staff Assignments Table
--- Links staff to restaurants
--- ==========================================
-CREATE TABLE staff_assignments (
-    assignment_id INT AUTO_INCREMENT PRIMARY KEY,
-    staff_id INT NOT NULL,
-    restaurant_id INT NOT NULL,
-    assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (staff_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id) ON DELETE CASCADE,
-    UNIQUE KEY unique_staff_restaurant (staff_id, restaurant_id)
 );
 
 -- ==========================================
@@ -109,13 +96,59 @@ CREATE TABLE reservations (
     reservation_date DATE NOT NULL,
     guest_count INT NOT NULL,
     status ENUM('pending', 'confirmed', 'completed', 'cancelled', 'no_show') NOT NULL DEFAULT 'pending',
+    bill_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    commission_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    bill_proof_url VARCHAR(255) NULL,
+    commission_recorded_at DATETIME NULL,
     special_request TEXT,
+    reservation_fee DECIMAL(10,2) NOT NULL DEFAULT 100.00,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES users(user_id) ON DELETE CASCADE,
     FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id) ON DELETE CASCADE,
     FOREIGN KEY (table_id) REFERENCES restaurant_tables(table_id) ON DELETE CASCADE,
     FOREIGN KEY (slot_id) REFERENCES time_slots(slot_id) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- Commission Payments Table
+-- Tracks the platform's monthly 20% commission from completed reservations
+-- ==========================================
+CREATE TABLE commission_payments (
+    payment_id INT AUTO_INCREMENT PRIMARY KEY,
+    restaurant_id INT NOT NULL,
+    period_start DATE NOT NULL,
+    period_end DATE NOT NULL,
+    gross_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    commission_rate DECIMAL(5,4) NOT NULL DEFAULT 0.2000,
+    commission_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    due_date DATE NOT NULL,
+    status ENUM('due', 'paid', 'overdue') NOT NULL DEFAULT 'due',
+    paid_at DATETIME NULL,
+    notes VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_commission_period (restaurant_id, period_start),
+    FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- Customer Restaurant Bans Table
+-- Stores temporary bans applied by a restaurant after no-shows
+-- ==========================================
+CREATE TABLE customer_restaurant_bans (
+    ban_id INT AUTO_INCREMENT PRIMARY KEY,
+    restaurant_id INT NOT NULL,
+    customer_id INT NOT NULL,
+    reservation_id INT,
+    banned_by INT,
+    reason VARCHAR(255) NOT NULL DEFAULT 'No show',
+    banned_until DATETIME NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id) ON DELETE CASCADE,
+    FOREIGN KEY (customer_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (reservation_id) REFERENCES reservations(reservation_id) ON DELETE SET NULL,
+    FOREIGN KEY (banned_by) REFERENCES users(user_id) ON DELETE SET NULL
 );
 
 -- ==========================================
@@ -167,7 +200,7 @@ VALUES (
 );
 
 -- Babesa Village Restaurant
-INSERT INTO restaurants (owner_id, name, location, cuisine_type, contact_number, opening_hours, description, status) 
+INSERT INTO restaurants (owner_id, name, location, cuisine_type, contact_number, opening_hours, description, reservation_fee, status) 
 VALUES (
     2,
     'Babesa Village',
@@ -176,6 +209,7 @@ VALUES (
     '17111111',
     '10:00 AM - 10:00 PM',
     'Traditional Bhutanese cuisine in a cozy village setting. Famous for our authentic Ema Datshi and traditional dishes.',
+    100.00,
     'approved'
 );
 
@@ -192,7 +226,7 @@ VALUES (
 );
 
 -- Ambient Cafe Restaurant
-INSERT INTO restaurants (owner_id, name, location, cuisine_type, contact_number, opening_hours, description, status) 
+INSERT INTO restaurants (owner_id, name, location, cuisine_type, contact_number, opening_hours, description, reservation_fee, status) 
 VALUES (
     3,
     'Ambient Cafe',
@@ -201,6 +235,7 @@ VALUES (
     '17222222',
     '8:00 AM - 9:00 PM',
     'Modern cafe with great ambiance. Perfect for coffee lovers and casual dining.',
+    100.00,
     'approved'
 );
 
@@ -278,6 +313,8 @@ VALUES (
 CREATE INDEX idx_restaurant_status ON restaurants(status);
 CREATE INDEX idx_reservation_date ON reservations(reservation_date);
 CREATE INDEX idx_reservation_status ON reservations(status);
+CREATE INDEX idx_customer_restaurant_ban ON customer_restaurant_bans(customer_id, restaurant_id, banned_until);
+CREATE INDEX idx_commission_status_due ON commission_payments(status, due_date);
 CREATE INDEX idx_user_role ON users(role);
 CREATE INDEX idx_user_email ON users(email);
 CREATE INDEX idx_table_restaurant ON restaurant_tables(restaurant_id);

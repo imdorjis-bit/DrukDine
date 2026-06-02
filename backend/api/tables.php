@@ -62,31 +62,18 @@ switch ($method) {
 function getTables($restaurantId)
 {
     if (!$restaurantId) {
-        if (
-            !isset($_SESSION['user_id']) ||
-            !in_array($_SESSION['role'], ['restaurant_owner', 'staff'])
-        ) {
+        if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'restaurant_owner') {
             sendResponse(false, 'Unauthorized');
             return;
         }
 
-        if ($_SESSION['role'] === 'restaurant_owner') {
-            $restaurant = fetchRow(
-                "SELECT restaurant_id
-                 FROM restaurants
-                 WHERE owner_id = ?
-                 LIMIT 1",
-                [$_SESSION['user_id']]
-            );
-        } else {
-            $restaurant = fetchRow(
-                "SELECT restaurant_id
-                 FROM restaurant_staff
-                 WHERE user_id = ?
-                 LIMIT 1",
-                [$_SESSION['user_id']]
-            );
-        }
+        $restaurant = fetchRow(
+            "SELECT restaurant_id
+             FROM restaurants
+             WHERE owner_id = ?
+             LIMIT 1",
+            [$_SESSION['user_id']]
+        );
 
         if (!$restaurant) {
             sendResponse(false, 'Restaurant not found');

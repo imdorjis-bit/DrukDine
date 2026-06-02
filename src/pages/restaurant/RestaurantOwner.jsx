@@ -4,14 +4,20 @@ import RestaurantOwnerDashboard from './RestaurantOwnerDashboard';
 import ManageRestaurantInfo from './ManageRestaurantInfo';
 import ManageTables from './ManageTables';
 import ManageTimeSlots from './ManageTimeSlots';
-import ManageStaff from './ManageStaff';
+import ManageMenu from './ManageMenu';
 import RestaurantReservations from './RestaurantReservations';
+import ReservationScanner from './ReservationScanner';
+import RestaurantOwnerCommission from './RestaurantOwnerCommission';
+import RestaurantOwnerReports from './RestaurantOwnerReports';
 import { authAPI, restaurantAPI } from '../../services/api';
+import { clearCachedAuthUser, setCachedAuthUser } from '../../utils/authStorage';
 import { showError, showConfirm } from '../../utils/alert';
 import './RestaurantOwner.css';
 
-const RestaurantOwner = () => {
-  const [currentPage, setCurrentPage] = useState('dashboard');
+const RestaurantOwner = ({ navigateTo }) => {
+  const [currentPage, setCurrentPage] = useState(
+    () => localStorage.getItem('drukdine_owner_page') || 'dashboard'
+  );
   const [user, setUser] = useState(null);
   const [restaurant, setRestaurant] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -27,27 +33,27 @@ const RestaurantOwner = () => {
       console.log('RestaurantOwner: Auth response:', response);
 
       if (!response.success) {
-        await showError('Please login as restaurant owner or staff');
-        window.location.href = '/login';
+        clearCachedAuthUser();
+        navigateTo('login');
         return;
       }
 
       const loggedInUser = response.data?.user;
 
       if (!loggedInUser) {
-        await showError('Invalid session. Please login again.');
-        window.location.href = '/login';
+        clearCachedAuthUser();
+        navigateTo('login');
         return;
       }
 
-      if (
-        loggedInUser.role !== 'restaurant_owner' &&
-        loggedInUser.role !== 'staff'
-      ) {
-        await showError('Access denied. Restaurant owners and staff only.');
-        window.location.href = '/';
+      if (loggedInUser.role !== 'restaurant_owner') {
+        clearCachedAuthUser();
+        await authAPI.logout();
+        navigateTo('login');
         return;
       }
+
+      setCachedAuthUser(loggedInUser);
 
       setUser(loggedInUser);
 
@@ -88,7 +94,6 @@ const RestaurantOwner = () => {
     } catch (error) {
       console.error('RestaurantOwner: Auth check error:', error);
       await showError('Something went wrong while verifying your account.');
-      window.location.href = '/login';
     } finally {
       setLoading(false);
     }
@@ -97,6 +102,11 @@ const RestaurantOwner = () => {
   useEffect(() => {
     checkAuth();
   }, []);
+
+  const handleNavigate = (page) => {
+    localStorage.setItem('drukdine_owner_page', page);
+    setCurrentPage(page);
+  };
 
   const handleLogout = async () => {
     const confirmed = await showConfirm({
@@ -111,7 +121,9 @@ const RestaurantOwner = () => {
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
-      window.location.href = '/';
+      clearCachedAuthUser();
+      localStorage.removeItem('drukdine_owner_page');
+      navigateTo('home');
     }
   };
 
@@ -166,16 +178,33 @@ const RestaurantOwner = () => {
           />
         );
 
-      case 'staff':
+      case 'menu':
         return (
-          <ManageStaff
+          <ManageMenu
             restaurantId={restaurant.restaurant_id}
+            userRole={user.role}
           />
         );
 
       case 'reservations':
         return (
           <RestaurantReservations
+            restaurantId={restaurant.restaurant_id}
+          />
+        );
+
+      case 'scanner':
+        return <ReservationScanner />;
+
+      case 'checkout-scanner':
+        return <ReservationScanner mode="checkout" />;
+
+      case 'commission':
+        return <RestaurantOwnerCommission />;
+
+      case 'reports':
+        return (
+          <RestaurantOwnerReports
             restaurantId={restaurant.restaurant_id}
           />
         );
@@ -192,13 +221,13 @@ const RestaurantOwner = () => {
   return (
     <RestaurantOwnerLayout
       currentPage={currentPage}
-      onNavigate={setCurrentPage}
+      onNavigate={handleNavigate}
       onLogout={handleLogout}
       restaurantName={restaurant.name}
       userRole={user.role}
     >
       {renderPage()}
-    </RestaurantOwnerLayout>
+    </RestaurantOwnerLayout>  
   );
 };
 

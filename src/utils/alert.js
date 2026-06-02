@@ -1,6 +1,7 @@
 import Swal from 'sweetalert2';
 
 const baseOptions = {
+  zIndex: 99999,
   customClass: {
     confirmButton: 'swal2-confirm',
     cancelButton: 'swal2-cancel'
@@ -87,6 +88,32 @@ export const showPrompt = async ({
     inputLabel,
     inputPlaceholder,
     inputValue,
+    showCancelButton: true,
+    confirmButtonText,
+    cancelButtonText,
+    ...baseOptions,
+    inputValidator
+  });
+  return result.isConfirmed ? result.value : null;
+};
+
+export const showFilePrompt = async ({
+  title = 'Upload file',
+  text = '',
+  inputLabel = '',
+  accept = '',
+  icon = 'question',
+  confirmButtonText = 'Upload',
+  cancelButtonText = 'Cancel',
+  inputValidator = null
+} = {}) => {
+  const result = await Swal.fire({
+    title,
+    text,
+    icon,
+    input: 'file',
+    inputLabel,
+    inputAttributes: accept ? { accept } : {},
     showCancelButton: true,
     confirmButtonText,
     cancelButtonText,

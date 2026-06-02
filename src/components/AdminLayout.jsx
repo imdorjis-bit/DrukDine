@@ -1,5 +1,5 @@
 import React from 'react';
-import { MdDashboard, MdRestaurant, MdPeople, MdEventNote, MdExitToApp } from 'react-icons/md';
+import { MdAssessment, MdDashboard, MdRestaurant, MdPeople, MdEventNote, MdExitToApp, MdPayments } from 'react-icons/md';
 import { IoRestaurant } from 'react-icons/io5';
 import './AdminLayout.css';
 
@@ -9,6 +9,8 @@ const AdminLayout = ({ children, currentPage, onNavigate, onLogout }) => {
     { id: 'pending', label: 'Pending Restaurants', icon: MdRestaurant },
     { id: 'users', label: 'Manage Users', icon: MdPeople },
     { id: 'reservations', label: 'All Reservations', icon: MdEventNote },
+    { id: 'commission', label: 'Commission', icon: MdPayments },
+    { id: 'reports', label: 'Reports', icon: MdAssessment },
   ];
 
   return (

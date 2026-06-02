@@ -4,10 +4,20 @@ import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
 import { HashLoader } from 'react-spinners';
 import { authAPI } from '../services/api';
 import { showSuccess, showError } from '../utils/alert';
+import {
+  isStrongPassword,
+  isValidEmail,
+  isValidOpeningHours,
+  isValidPhone,
+  passwordRequirements,
+  trimValue
+} from '../utils/validation';
+import TermsAgreement from '../components/TermsAgreement';
 
 const RestaurantSignUp = ({ navigateTo }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [formData, setFormData] = useState({
     // Owner details
     ownerName: '',
@@ -38,24 +48,100 @@ const RestaurantSignUp = ({ navigateTo }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const trimmedFormData = {
+      ...formData,
+      ownerName: trimValue(formData.ownerName),
+      ownerEmail: trimValue(formData.ownerEmail),
+      ownerPhone: trimValue(formData.ownerPhone),
+      ownerAddress: trimValue(formData.ownerAddress),
+      restaurantName: trimValue(formData.restaurantName),
+      restaurantLocation: trimValue(formData.restaurantLocation),
+      cuisineType: trimValue(formData.cuisineType),
+      contactNumber: trimValue(formData.contactNumber),
+      openingHours: trimValue(formData.openingHours),
+      description: trimValue(formData.description)
+    };
+
+    if (trimmedFormData.ownerName.length < 2) {
+      showError('Please enter the owner full name.');
+      return;
+    }
+
+    if (!isValidEmail(trimmedFormData.ownerEmail)) {
+      showError('Please enter a valid owner email address.');
+      return;
+    }
+
+    if (!isValidPhone(trimmedFormData.ownerPhone)) {
+      showError('Please enter a valid owner contact number.');
+      return;
+    }
+
+    if (trimmedFormData.ownerAddress.length < 3) {
+      showError('Please enter the owner address.');
+      return;
+    }
+
+    if (!isStrongPassword(formData.password)) {
+      showError(passwordRequirements);
+      return;
+    }
+
+    if (trimmedFormData.restaurantName.length < 2) {
+      showError('Please enter the restaurant name.');
+      return;
+    }
+
+    if (!trimmedFormData.restaurantLocation) {
+      showError('Please select the restaurant location.');
+      return;
+    }
+
+    if (trimmedFormData.cuisineType.length < 2) {
+      showError('Please enter the cuisine type.');
+      return;
+    }
+
+    if (!isValidPhone(trimmedFormData.contactNumber)) {
+      showError('Please enter a valid restaurant contact number.');
+      return;
+    }
+
+    if (!isValidOpeningHours(trimmedFormData.openingHours)) {
+      showError('Please enter opening hours like 10:00 AM - 10:00 PM.');
+      return;
+    }
+
+    if (trimmedFormData.description.length < 10) {
+      showError('Please enter a short restaurant description.');
+      return;
+    }
+
+    if (!acceptedTerms) {
+      showError('Please read and accept the Terms and Conditions before submitting your restaurant registration.');
+      return;
+    }
+
     setLoading(true);
 
     // Prepare data for API
     const registrationData = {
       // Owner details
-      full_name: formData.ownerName,
-      email: formData.ownerEmail,
-      phone: formData.ownerPhone,
-      address: formData.ownerAddress,
+      full_name: trimmedFormData.ownerName,
+      email: trimmedFormData.ownerEmail,
+      phone: trimmedFormData.ownerPhone,
+      address: trimmedFormData.ownerAddress,
       password: formData.password,
       
       // Restaurant details
-      restaurant_name: formData.restaurantName,
-      location: formData.restaurantLocation,
-      cuisine_type: formData.cuisineType,
-      contact_number: formData.contactNumber,
-      opening_hours: formData.openingHours,
-      description: formData.description
+      restaurant_name: trimmedFormData.restaurantName,
+      location: trimmedFormData.restaurantLocation,
+      cuisine_type: trimmedFormData.cuisineType,
+      contact_number: trimmedFormData.contactNumber,
+      opening_hours: trimmedFormData.openingHours,
+      description: trimmedFormData.description,
+      terms_accepted: acceptedTerms
     };
 
     const response = await authAPI.registerRestaurant(registrationData);
@@ -64,7 +150,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
       showSuccess('Restaurant registration submitted successfully! Your restaurant will be reviewed by our admin team. You will receive a notification once approved.');
       navigateTo('login');
     } else {
-      showError(response.error || 'Registration failed. Please try again.');
+      showError(response.message || 'Registration failed. Please try again.');
     }
     
     setLoading(false);
@@ -84,7 +170,7 @@ const RestaurantSignUp = ({ navigateTo }) => {
           </div>
         </div>
       )}
-      <div className={`login-container restaurant-signup-container ${loading ? 'page-disabled' : ''}`}>
+      <div className={`login-container restaurant-signup-container restaurant-signup-card ${loading ? 'page-disabled' : ''}`}>
         <div className="login-logo">
           <IoRestaurant />
         </div>
@@ -265,8 +351,15 @@ const RestaurantSignUp = ({ navigateTo }) => {
           <div className="form-note">
             <p>Note: Your restaurant registration will be reviewed by our admin team. You will receive an email notification once approved.</p>
           </div>
+
+          <TermsAgreement
+            checked={acceptedTerms}
+            onChange={setAcceptedTerms}
+            disabled={loading}
+            accountType="restaurant"
+          />
           
-          <button type="submit" className="login-button" disabled={loading}>
+          <button type="submit" className="login-button" disabled={loading || !acceptedTerms}>
             {loading ? 'Submitting...' : 'Submit Registration'}
           </button>
         </form>

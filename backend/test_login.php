@@ -176,12 +176,9 @@ require_once __DIR__ . '/config/database.php';
         if ($dbConnected) {
             // Get all test accounts
             $accounts = $pdo->query("
-                SELECT u.*, 
-                       CASE 
+                SELECT u.*,
+                       CASE
                            WHEN u.role = 'restaurant_owner' THEN r.name
-                           WHEN u.role = 'staff' THEN (SELECT r2.name FROM restaurants r2 
-                                                        INNER JOIN restaurant_staff rs ON r2.restaurant_id = rs.restaurant_id 
-                                                        WHERE rs.user_id = u.user_id LIMIT 1)
                            ELSE NULL
                        END as restaurant_name
                 FROM users u
@@ -195,8 +192,7 @@ require_once __DIR__ . '/config/database.php';
                     CASE u.role
                         WHEN 'admin' THEN 1
                         WHEN 'restaurant_owner' THEN 2
-                        WHEN 'staff' THEN 3
-                        WHEN 'customer' THEN 4
+                        WHEN 'customer' THEN 3
                     END,
                     u.created_at
             ")->fetchAll();
@@ -223,7 +219,6 @@ require_once __DIR__ . '/config/database.php';
                     $roleIcons = [
                         'admin' => '👑',
                         'restaurant_owner' => '🏪',
-                        'staff' => '👔',
                         'customer' => '👤'
                     ];
                     

@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   MdEventNote,
-  MdPerson,
   MdAccessTime,
-  MdTableBar,
   MdPeople,
   MdTrendingUp,
   MdCheckCircle,
@@ -11,7 +9,8 @@ import {
   MdDoneAll,
   MdRestaurant,
   MdCalendarToday,
-  MdGroup
+  MdGroup,
+  MdReceiptLong,
 } from 'react-icons/md';
 import { reservationAPI } from '../../services/api';
 
@@ -24,6 +23,8 @@ const RestaurantOwnerDashboard = ({ restaurantId }) => {
     completed: 0
   });
   const [loading, setLoading] = useState(true);
+  const [commissionSummary, setCommissionSummary] = useState(null);
+  // Payments removed: owner dashboard no longer fetches payout history
 
   const loadTodayReservations = useCallback(async () => {
     setLoading(true);
@@ -33,21 +34,25 @@ const RestaurantOwnerDashboard = ({ restaurantId }) => {
       const reservations = response.data.reservations;
       setTodayReservations(reservations);
 
-      // Calculate stats
       setStats({
         total: reservations.length,
-        confirmed: reservations.filter(r => r.status === 'confirmed').length,
-        pending: reservations.filter(r => r.status === 'pending').length,
-        completed: reservations.filter(r => r.status === 'completed').length
+        confirmed: reservations.filter((r) => r.status === 'confirmed').length,
+        pending: reservations.filter((r) => r.status === 'pending').length,
+        completed: reservations.filter((r) => r.status === 'completed').length,
       });
     }
     setLoading(false);
   }, [restaurantId]);
 
-  // eslint-disable-next-line react-compiler/react-compiler
+  // payment-related code removed
+
   useEffect(() => {
     if (restaurantId) {
       loadTodayReservations();
+      (async () => {
+        const res = await (await import('../../services/api')).then(m => m.commissionAPI.summary());
+        if (res.success) setCommissionSummary(res.data);
+      })();
     }
   }, [restaurantId, loadTodayReservations]);
 
@@ -58,13 +63,15 @@ const RestaurantOwnerDashboard = ({ restaurantId }) => {
 
   const getStatusBadgeClass = (status) => {
     const statusClasses = {
-      'pending': 'badge-pending',
-      'confirmed': 'badge-confirmed',
-      'completed': 'badge-completed',
-      'cancelled': 'badge-cancelled',
+      pending: 'badge-pending',
+      confirmed: 'badge-confirmed',
+      completed: 'badge-completed',
+      cancelled: 'badge-cancelled',
     };
     return statusClasses[status] || 'badge-default';
   };
+
+  const formatCurrency = (value) => `Nu. ${Number(value || 0).toFixed(2)}`;
 
   if (loading) {
     return (
@@ -79,7 +86,6 @@ const RestaurantOwnerDashboard = ({ restaurantId }) => {
 
   return (
     <div className="owner-dashboard">
-      {/* Welcome Header */}
       <div className="dashboard-header">
         <div className="header-content">
           <div className="header-icon">
@@ -87,21 +93,19 @@ const RestaurantOwnerDashboard = ({ restaurantId }) => {
           </div>
           <div className="header-text">
             <h1>Restaurant Dashboard</h1>
-            <p>Upcoming Reservations & Overview</p>
           </div>
         </div>
         <div className="header-date">
           <MdCalendarToday />
-          <span>{new Date().toLocaleDateString('en-US', {
+          <span>{new Date().toLocaleDateString('en-GB', {
             weekday: 'long',
             year: 'numeric',
             month: 'long',
-            day: 'numeric'
+            day: 'numeric',
           })}</span>
         </div>
       </div>
 
-      {/* Statistics Cards */}
       <div className="stats-section">
         <h2 className="section-title">
           <MdTrendingUp />
@@ -117,9 +121,6 @@ const RestaurantOwnerDashboard = ({ restaurantId }) => {
               <p className="stat-number">{stats.total}</p>
               <span className="stat-label">All bookings today</span>
             </div>
-            <div className="stat-decoration">
-              <div className="decoration-circle"></div>
-            </div>
           </div>
 
           <div className="stat-card confirmed-card">
@@ -130,9 +131,6 @@ const RestaurantOwnerDashboard = ({ restaurantId }) => {
               <h3>Confirmed</h3>
               <p className="stat-number">{stats.confirmed}</p>
               <span className="stat-label">Ready to serve</span>
-            </div>
-            <div className="stat-decoration">
-              <div className="decoration-circle"></div>
             </div>
           </div>
 
@@ -145,9 +143,6 @@ const RestaurantOwnerDashboard = ({ restaurantId }) => {
               <p className="stat-number">{stats.pending}</p>
               <span className="stat-label">Awaiting confirmation</span>
             </div>
-            <div className="stat-decoration">
-              <div className="decoration-circle"></div>
-            </div>
           </div>
 
           <div className="stat-card completed-card">
@@ -159,14 +154,23 @@ const RestaurantOwnerDashboard = ({ restaurantId }) => {
               <p className="stat-number">{stats.completed}</p>
               <span className="stat-label">Successfully served</span>
             </div>
-            <div className="stat-decoration">
-              <div className="decoration-circle"></div>
+          </div>
+
+          <div className="stat-card commission-card">
+            <div className="stat-icon">
+              <MdReceiptLong />
+            </div>
+            <div className="stat-content">
+              <h3>Outstanding Commission</h3>
+              <p className="stat-number">{formatCurrency((commissionSummary?.totals?.due_amount || 0) + (commissionSummary?.totals?.overdue_amount || 0))}</p>
+              <span className="stat-label">Amount due to platform</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Today's Reservations */}
+      {/* Payments & payouts removed from owner dashboard */}
+
       <div className="reservations-section">
         <div className="section-header">
           <h2 className="section-title">
@@ -211,7 +215,7 @@ const RestaurantOwnerDashboard = ({ restaurantId }) => {
                     <td>
                       <div className="reservation-id-cell">
                         <span className="reservation-id">#{reservation.reservation_id}</span>
-                        <span className="reservation-date">{new Date(reservation.reservation_date).toLocaleDateString('en-US')}</span>
+                        <span className="reservation-date">{new Date(reservation.reservation_date).toLocaleDateString('en-GB')}</span>
                       </div>
                     </td>
                     <td>

@@ -72,7 +72,7 @@ function addTimeSlot($data) {
         return;
     }
     
-    // Verify ownership or admin/staff
+    // Verify ownership or admin
     if ($_SESSION['role'] !== 'admin') {
         if ($_SESSION['role'] === 'restaurant_owner') {
             $restaurant = fetchRow(
@@ -81,17 +81,6 @@ function addTimeSlot($data) {
             );
             
             if (!$restaurant || $restaurant['owner_id'] != $_SESSION['user_id']) {
-                sendResponse(false, 'Unauthorized');
-                return;
-            }
-        } elseif ($_SESSION['role'] === 'staff') {
-            // Check if staff belongs to this restaurant
-            $staffRestaurant = fetchRow(
-                "SELECT restaurant_id FROM restaurant_staff WHERE user_id = ? AND restaurant_id = ?",
-                [$_SESSION['user_id'], $data['restaurant_id']]
-            );
-            
-            if (!$staffRestaurant) {
                 sendResponse(false, 'Unauthorized');
                 return;
             }

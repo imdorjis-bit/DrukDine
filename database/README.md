@@ -6,13 +6,12 @@ This database schema supports the Restaurant Reservation System with the followi
 
 ### Tables Overview
 
-1. **users** - All system users (customers, restaurant owners, staff, admin)
+1. **users** - All system users (customers, restaurant owners, admin)
 2. **restaurants** - Restaurant information and details
-3. **staff_assignments** - Links staff to restaurants
-4. **restaurant_tables** - Restaurant table management
-5. **time_slots** - Available reservation time slots
-6. **reservations** - Customer reservations
-7. **reviews** - Customer reviews (optional)
+3. **restaurant_tables** - Restaurant table management
+4. **time_slots** - Available reservation time slots
+5. **reservations** - Customer reservations
+6. **reviews** - Customer reviews (optional)
 
 ---
 
@@ -89,7 +88,6 @@ The database `drukdine_db` will be created with all tables and sample data.
 ### User Roles
 - **customer** - Can browse and make reservations
 - **restaurant_owner** - Can manage their restaurant
-- **staff** - Can manage reservations for assigned restaurant
 - **admin** - Full system access
 
 ### Reservation Status Flow

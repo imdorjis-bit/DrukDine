@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { MdAdminPanelSettings, MdEmail, MdLock, MdVisibility, MdVisibilityOff } from 'react-icons/md';
 import { HashLoader } from 'react-spinners';
 import { authAPI } from '../../services/api';
+import { setCachedAuthUser } from '../../utils/authStorage';
 import './AdminLogin.css';
 
 const AdminLogin = ({ onLoginSuccess, onBack }) => {
@@ -45,6 +46,7 @@ const AdminLogin = ({ onLoginSuccess, onBack }) => {
       
       // Only allow admin role
       if (user.role === 'admin') {
+        setCachedAuthUser(user);
         onLoginSuccess();
       } else {
         setError('Access denied. This portal is for administrators only.');

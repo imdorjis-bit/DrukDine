@@ -29,6 +29,13 @@ const ManageRestaurantInfo = ({ restaurantId, restaurantData }) => {
     return url.startsWith('blob:') ? url : `http://localhost/Restaurant_reservation_system/backend/${url}`;
   };
 
+  const isMainImage = (image) => (
+    image?.image_type === 'main' ||
+    image?.is_main === true ||
+    image?.is_main === 1 ||
+    image?.is_main === '1'
+  );
+
   const parseOpeningHours = (hoursString) => {
     if (!hoursString) return { opening_time: '09:00', closing_time: '22:00' };
     const parts = hoursString.split('-').map(part => part.trim());
@@ -68,8 +75,8 @@ const ManageRestaurantInfo = ({ restaurantId, restaurantData }) => {
     
     // Separate main and side images
     const allImages = restaurant.images || [];
-    const main = allImages.find(img => img.image_type === 'main' || img.is_main);
-    const sides = allImages.filter(img => img.image_type === 'side' && !img.is_main);
+    const main = allImages.find(isMainImage);
+    const sides = allImages.filter(img => !isMainImage(img));
     
     setMainImage(main || null);
     setSideImages(sides || []);
@@ -96,8 +103,8 @@ const ManageRestaurantInfo = ({ restaurantId, restaurantData }) => {
       
       // Separate main and side images
       const allImages = restaurantData.images || [];
-      const main = allImages.find(img => img.image_type === 'main' || img.is_main);
-      const sides = allImages.filter(img => img.image_type === 'side' && !img.is_main);
+      const main = allImages.find(isMainImage);
+      const sides = allImages.filter(img => !isMainImage(img));
       
       setMainImage(main || null);
       setSideImages(sides || []);

@@ -4,7 +4,7 @@ import { tableAPI } from '../../services/api';
 import { showSuccess, showError, showConfirm } from '../../utils/alert';
 import './RestaurantOwner.css';
 
-const ManageTables = ({ restaurantId, userRole }) => {
+const ManageTables = ({ restaurantId }) => {
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -17,7 +17,7 @@ const ManageTables = ({ restaurantId, userRole }) => {
     description: ''
   });
 
-  const isReadOnly = userRole === 'staff';
+  const isReadOnly = false;
 
   const loadTables = useCallback(async () => {
     setLoading(true);
@@ -167,11 +167,6 @@ const ManageTables = ({ restaurantId, userRole }) => {
           <h1 className="owner-page-title">
             {isReadOnly ? 'View Tables' : 'Manage Tables'}
           </h1>
-          <p className="owner-page-subtitle">
-            {isReadOnly
-              ? 'View available restaurant tables and seating details.'
-              : 'Create, update, and organize restaurant table details.'}
-          </p>
         </div>
 
         {!isReadOnly && (

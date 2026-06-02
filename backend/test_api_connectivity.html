@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frontend API Connectivity Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h2 {
+            color: #333;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        .success {
+            color: #28a745;
+            background: #d4edda;
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 4px solid #28a745;
+        }
+        .error {
+            color: #dc3545;
+            background: #f8d7da;
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 4px solid #dc3545;
+        }
+        .warning {
+            color: #ff9800;
+            background: #fff3cd;
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 4px solid #ff9800;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔗 Frontend-to-Backend API Connectivity Test</h1>
+    
+    <div class="test-section">
+        <h2>API Base URL Configuration</h2>
+        <p><strong>Expected:</strong> http://localhost/Restaurant_reservation_system/backend/api</p>
+        <p id="api-base-url" style="color: #666;"></p>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Endpoints</h2>
+        <button onclick="testAllEndpoints()">Test All Endpoints</button>
+        <button onclick="clearResults()">Clear Results</button>
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost/Restaurant_reservation_system/backend/api';
+        
+        // Display config
+        document.getElementById('api-base-url').textContent = 'Actual: ' + API_BASE_URL;
+
+        function log(message, isError = false) {
+            const resultsDiv = document.getElementById('results');
+            const timestamp = new Date().toLocaleTimeString();
+            const className = isError ? 'error' : 'success';
+            const div = document.createElement('div');
+            div.className = className;
+            div.textContent = `[${timestamp}] ${message}`;
+            resultsDiv.appendChild(div);
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        async function testAllEndpoints() {
+            clearResults();
+            
+            const endpoints = [
+                {
+                    name: 'Health Check (OPTIONS)',
+                    url: `${API_BASE_URL}/auth.php`,
+                    method: 'OPTIONS'
+                },
+                {
+                    name: 'Check Session (GET)',
+                    url: `${API_BASE_URL}/auth.php?action=check-session`,
+                    method: 'GET'
+                },
+                {
+                    name: 'List Restaurants (GET)',
+                    url: `${API_BASE_URL}/restaurants.php?action=list`,
+                    method: 'GET'
+                },
+                {
+                    name: 'Get Users (GET)',
+                    url: `${API_BASE_URL}/users.php`,
+                    method: 'GET'
+                }
+            ];
+
+            for (const endpoint of endpoints) {
+                await testEndpoint(endpoint);
+            }
+
+            log('All tests completed!', false);
+        }
+
+        async function testEndpoint(endpoint) {
+            log(`Testing: ${endpoint.name}...`, false);
+            
+            try {
+                const response = await fetch(endpoint.url, {
+                    method: endpoint.method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include',
+                });
+
+                const contentType = response.headers.get('content-type');
+                let data = null;
+                
+                if (contentType && contentType.includes('application/json')) {
+                    data = await response.json();
+                } else {
+                    data = await response.text();
+                }
+
+                if (response.ok) {
+                    log(`✓ ${endpoint.name}: HTTP ${response.status}`, false);
+                    if (data) {
+                        log(`   Response: ${typeof data === 'object' ? JSON.stringify(data).substring(0, 100) : data.substring(0, 100)}`, false);
+                    }
+                } else {
+                    log(`✗ ${endpoint.name}: HTTP ${response.status}`, true);
+                    log(`   Error: ${typeof data === 'object' ? JSON.stringify(data) : data}`, true);
+                }
+
+            } catch (error) {
+                log(`✗ ${endpoint.name}: ${error.message}`, true);
+                log(`   Type: ${error.constructor.name}`, true);
+                log(`   Check: Is backend running? Is CORS configured?`, true);
+            }
+        }
+
+        // Auto-run tests on page load
+        window.addEventListener('load', () => {
+            log('Page loaded. Frontend is running.', false);
+            log('Testing API connectivity...', false);
+            setTimeout(testAllEndpoints, 500);
+        });
+    </script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { FaFacebookF, FaInstagram } from 'react-icons/fa';
-import { MdEmail, MdPhone, MdAdminPanelSettings } from 'react-icons/md';
+import { MdEmail, MdPhone } from 'react-icons/md';
 
 const Footer = ({ navigateTo }) => {
 
@@ -46,14 +46,6 @@ const Footer = ({ navigateTo }) => {
       
       <div className="footer-bottom">
         <p>Copyright @ 2026, DrukDine  All rights reserved.</p>
-        <button 
-          className="admin-login-link" 
-          onClick={() => navigateTo('admin-login')}
-          title="Admin Portal"
-        >
-          <MdAdminPanelSettings />
-          <span>Admin</span>
-        </button>
       </div>
     </footer>
   );

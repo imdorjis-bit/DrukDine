@@ -5,6 +5,14 @@ import { FaUser, FaStore } from 'react-icons/fa';
 import { HashLoader } from 'react-spinners';
 import { authAPI } from '../services/api';
 import { showSuccess, showError } from '../utils/alert';
+import {
+  isStrongPassword,
+  isValidEmail,
+  isValidPhone,
+  passwordRequirements,
+  trimValue
+} from '../utils/validation';
+import TermsAgreement from '../components/TermsAgreement';
 
 const SignUp = ({ navigateTo }) => {
   const [showPassword, setShowPassword] = useState(false);
@@ -16,6 +24,7 @@ const SignUp = ({ navigateTo }) => {
     password: ''
   });
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const togglePasswordVisibility = () => {
     setShowPassword(!showPassword);
@@ -30,22 +39,65 @@ const SignUp = ({ navigateTo }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const trimmedFormData = {
+      ...formData,
+      full_name: trimValue(formData.full_name),
+      email: trimValue(formData.email),
+      phone: trimValue(formData.phone),
+      address: trimValue(formData.address)
+    };
+
+    if (trimmedFormData.full_name.length < 2) {
+      showError('Please enter your full name.');
+      return;
+    }
+
+    if (!isValidEmail(trimmedFormData.email)) {
+      showError('Please enter a valid email address.');
+      return;
+    }
+
+    if (!isValidPhone(trimmedFormData.phone)) {
+      showError('Please enter a valid contact number.');
+      return;
+    }
+
+    if (trimmedFormData.address.length < 3) {
+      showError('Please enter your address.');
+      return;
+    }
+
+    if (!isStrongPassword(formData.password)) {
+      showError(passwordRequirements);
+      return;
+    }
+
+    if (!acceptedTerms) {
+      showError('Please read and accept the Terms and Conditions before registering.');
+      return;
+    }
+
     setLoading(true);
 
-    const response = await authAPI.register(formData);
+    const response = await authAPI.register({
+      ...trimmedFormData,
+      terms_accepted: acceptedTerms
+    });
     console.log('Registration response:', response);
     
     if (response.success) {
-      showSuccess('Registration successful! Please check your email for the OTP to verify your account.');
+      showSuccess(response.message || 'Registration successful! Please verify your account with the OTP.');
 
       navigateTo(
       'otp-verification',
       {
-        email: formData.email
+        email: response.data?.email || trimmedFormData.email,
+        otp: response.data?.otp || ''
       }
     );
     } else {
-      showError(response.error || 'Registration failed. Please try again.');
+      showError(response.message || 'Registration failed. Please try again.');
     }
     
     setLoading(false);
@@ -65,7 +117,7 @@ const SignUp = ({ navigateTo }) => {
           </div>
         </div>
       )}
-      <div className={`login-container signup-container ${loading ? 'page-disabled' : ''}`}>
+      <div className={`login-container signup-container customer-signup-card ${loading ? 'page-disabled' : ''}`}>
         <div className="login-logo">
           <IoRestaurant />
         </div>
@@ -167,8 +219,14 @@ const SignUp = ({ navigateTo }) => {
               {showPassword ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
             </button>
           </div>
+
+          <TermsAgreement
+            checked={acceptedTerms}
+            onChange={setAcceptedTerms}
+            disabled={loading}
+          />
           
-          <button type="submit" className="login-button signup-button" disabled={loading}>
+          <button type="submit" className="login-button signup-button" disabled={loading || !acceptedTerms}>
             {loading ? 'Signing up...' : 'Sign up'}
           </button>
         </form>

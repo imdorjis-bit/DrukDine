@@ -4,26 +4,38 @@ import AdminDashboard from './AdminDashboard';
 import PendingRestaurants from './PendingRestaurants';
 import ManageUsers from './ManageUsers';
 import AllReservations from './AllReservations';
+import AdminCommission from './AdminCommission';
+import AdminReports from './AdminReports';
 import { authAPI } from '../../services/api';
+import { clearCachedAuthUser, setCachedAuthUser } from '../../utils/authStorage';
 import { showError, showConfirm } from '../../utils/alert';
 import './Admin.css';
 
-const Admin = () => {
-  const [currentPage, setCurrentPage] = useState('dashboard');
+const Admin = ({ navigateTo }) => {
+  const [currentPage, setCurrentPage] = useState(
+    () => localStorage.getItem('drukdine_admin_page') || 'dashboard'
+  );
   const [user, setUser] = useState(null);
+
+  const handleNavigate = (page) => {
+    localStorage.setItem('drukdine_admin_page', page);
+    setCurrentPage(page);
+  };
 
   const checkAuth = async () => {
     const response = await authAPI.checkSession();
     if (response.success) {
       if (response.data.user.role !== 'admin') {
         await showError('Access denied. Admin only.');
-        window.location.href = '/';
+        navigateTo('home');
       } else {
+        setCachedAuthUser(response.data.user);
         setUser(response.data.user);
       }
     } else {
+      clearCachedAuthUser();
       await showError('Please login as admin');
-      window.location.href = '/login';
+      navigateTo('admin-login');
     }
   };
 
@@ -41,7 +53,9 @@ const Admin = () => {
     if (!confirmed) return;
 
     await authAPI.logout();
-    window.location.href = '/';
+    clearCachedAuthUser();
+    localStorage.removeItem('drukdine_admin_page');
+    navigateTo('home');
   };
 
   if (!user) {
@@ -58,6 +72,11 @@ const Admin = () => {
         return <ManageUsers />;
       case 'reservations':
         return <AllReservations />;
+      case 'commission':
+        return <AdminCommission />;
+      case 'reports':
+        return <AdminReports />;
+      
       default:
         return <AdminDashboard />;
     }
@@ -66,7 +85,7 @@ const Admin = () => {
   return (
     <AdminLayout
       currentPage={currentPage}
-      onNavigate={setCurrentPage}
+      onNavigate={handleNavigate}
       onLogout={handleLogout}
     >
       {renderPage()}
